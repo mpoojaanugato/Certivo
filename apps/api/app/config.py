@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     chat_api_key: str = ""
     chat_model: str = "llama3.2:3b"
 
+    # Run schema migrations + seeding on app startup. Disable on serverless
+    # (Vercel etc.) where every cold start would repeat the full migration
+    # suite — run `alembic upgrade head` once at deploy time instead.
+    run_startup_migrations: bool = True
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

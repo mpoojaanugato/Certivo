@@ -41,6 +41,8 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup():
+    if not settings.run_startup_migrations:
+        return
     run_migrations()
     Base.metadata.create_all(bind=engine)
     migrate_policy_columns()
