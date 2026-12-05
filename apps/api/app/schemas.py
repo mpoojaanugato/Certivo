@@ -73,11 +73,42 @@ class ClauseOut(OrmModel):
 
 
 class KnowledgeSearchResult(BaseModel):
+    standard_code: Optional[str] = None
     clause_code: str
     title: str
     page: int
     excerpt: str
-    score: int
+    score: float
+
+
+class KnowledgeAskIn(BaseModel):
+    query: str
+    standard: Optional[str] = None
+    clause: Optional[str] = None
+
+
+class KnowledgeSource(BaseModel):
+    standard_code: Optional[str] = None
+    clause_code: Optional[str] = None
+    title: str
+    page: Optional[int] = None
+    score: float
+
+
+class KnowledgeAskOut(BaseModel):
+    answer: str
+    sources: list[KnowledgeSource]
+    model: str
+
+
+class KnowledgeDocumentOut(BaseModel):
+    id: str
+    standard_code: str
+    title: str
+    source_filename: Optional[str] = None
+    status: str
+    chunk_count: int
+    created_at: Optional[datetime] = None
 
 
 class KnowledgeValidationIn(BaseModel):

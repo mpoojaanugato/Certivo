@@ -62,10 +62,12 @@ Seed data creates **Uno Corp** (`UC-DC-NNN` numbering); you can create more orga
 2. API env (`apps/api/.env`):
 
    ```
-   DATABASE_URL=postgresql+psycopg://postgres:YOUR_PASSWORD@db.YOUR_PROJECT.supabase.co:5432/postgres
-   SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+   # Supabase direct host (db.<ref>.supabase.co) is IPv6-only — use the
+   # Supavisor pooler instead. Region for this project: ap-northeast-1.
+   DATABASE_URL=postgresql+psycopg://postgres.YOUR_PROJECT_REF:YOUR_DB_PASSWORD@aws-0-REGION.pooler.supabase.com:5432/postgres
+   SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
    AUTH_REQUIRED=true
-   # SUPABASE_JWT_SECRET=...   # only if the project still uses legacy HS256 keys
+   # SUPABASE_JWT_SECRET=...   # only if the project still uses legacy HS256 keys; JWKS is used otherwise
    API_CORS_ORIGINS=http://localhost:3000
    ```
 
@@ -80,8 +82,54 @@ Seed data creates **Uno Corp** (`UC-DC-NNN` numbering); you can create more orga
 4. Apply migrations: `cd apps/api && alembic upgrade head` (runs automatically on API startup).
 5. Sign up at `/login`; the first user to create an organization becomes its `owner`. Add teammates via `POST /orgs/{id}/members` (they must have signed up once so a `users` row exists).
 
-## Database migrations
+## Vector knowledge base
 
+Standard master documents (PDFs) are ingested into a vector store that powers semantic search in the Knowledge Base module — one document per standard (`ISO 37001:2025`, `ISO 9001:2026`, …).
+
+Pipeline: PDF → clause sections → overlapping chunks (tagged with clause code + page) → embeddings → `knowledge_chunks` table. On Postgres the embeddings are stored as `pgvector` `VECTOR(768)` with an HNSW cosine index, and `GET /knowledge/search` retrieves via approximate nearest-neighbor (`<=>`) — Python cosine similarity remains the fallback for SQLite/dev. It falls back to keyword matching when embeddings aren't configured.
+
+**Embeddings provider** — any OpenAI-compatible `/embeddings` endpoint via env vars (`EMBEDDING_BASE_URL`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS`). Local free option:
+
+```bash
+brew install ollama && brew services start ollama
+ollama pull nomic-embed-text
+ollama pull llama3.2:3b   # chat model for RAG answers
+# API env: EMBEDDING_BASE_URL=http://localhost:11434/v1  EMBEDDING_API_KEY=ollama  EMBEDDING_MODEL=nomic-embed-text  EMBEDDING_DIMENSIONS=768  CHAT_MODEL=llama3.2:3b
+```
+
+**RAG (ask questions)** — `POST /knowledge/ask` retrieves the top-k chunks via pgvector and generates a grounded answer with clause/page citations through any OpenAI-compatible chat endpoint (`CHAT_MODEL`; defaults to the embedding endpoint). The Knowledge Base page has an "Ask the assistant" panel.
+
+**Ingest a standard** (CLI or API):
+
+```bash
+cd apps/api && python -m app.ingest "/path/to/iso-9001.pdf" "ISO 9001:2026" "ISO 9001:2026 Quality Management Systems"
+```
+
+or `POST /knowledge/standards` (multipart: `file`, `standard_code`, `title`). Re-ingesting a `standard_code` replaces its chunks.
+
+### Serverless deployment (Vercel + Supabase Edge Functions)
+
+The knowledge endpoints also run as a Supabase Edge Function (`supabase/functions/knowledge`), so the web app works on Vercel with no FastAPI server. Vector search executes in Postgres via the `match_knowledge_chunks` RPC (pgvector HNSW); embeddings and chat completions call any OpenAI-compatible provider — no model runs on your infrastructure.
+
+```bash
+supabase link --project-ref czuksfwuamtvhtrwggla
+supabase secrets set \
+  EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai \
+  EMBEDDING_API_KEY=<gemini-api-key> \
+  EMBEDDING_MODEL=gemini-embedding-001 \
+  EMBEDDING_DIMENSIONS=768 \
+  CHAT_BASE_URL=https://api.groq.com/openai/v1 \
+  CHAT_API_KEY=<groq-api-key> \
+  CHAT_MODEL=llama-3.3-70b-versatile
+supabase functions deploy knowledge
+```
+
+Free-tier providers that work: **Google Gemini** embeddings (~1,500 req/day free; set `output_dimensionality`/dimensions to 768 or re-ingest after changing), **Groq** chat (Llama 3.3 70B free tier), or OpenAI (`text-embedding-3-small` + `gpt-4o-mini` — pennies at this scale). The web app calls the function automatically when `NEXT_PUBLIC_SUPABASE_*` is set, and falls back to the FastAPI `/knowledge/*` endpoints in local dev.
+
+Ingest still runs locally/CI (`python -m app.ingest`) and writes straight to Supabase — chunking is plain text processing, no Ollama needed anywhere.
+
+## Database migrations
+mehtau@kgsafricatau@kgsafrica1
 Alembic owns the schema (`apps/api/alembic/`). On startup the API runs `alembic upgrade head`; databases created before Alembic was adopted are stamped at head automatically and missing tables are created via `create_all`. The legacy `supabase/migrations/*.sql` files remain for reference/manual Supabase setup.
 
 ```bash

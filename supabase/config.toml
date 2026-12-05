@@ -1,0 +1,6 @@
+# Supabase CLI config — only the fields needed for Edge Functions.
+# Run: supabase link --project-ref czuksfwuamtvhtrwggla
+project_id = "czuksfwuamtvhtrwggla"
+
+[functions.knowledge]
+verify_jwt = true

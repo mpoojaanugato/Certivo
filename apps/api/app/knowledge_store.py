@@ -1,0 +1,293 @@
+"""Ingest standard master documents (PDFs) into the vector knowledge base.
+
+Pipeline: PDF -> clause sections (reuses the knowledge-base parser) ->
+text chunks tagged with clause/page -> embeddings -> ``knowledge_chunks``.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import uuid
+from pathlib import Path
+from typing import Optional
+
+from sqlalchemy.orm import Session
+
+from app import embeddings
+from app.config import settings
+from app.knowledge_base import ClauseSection, extract_clause_sections
+from app.models import KnowledgeChunk, KnowledgeDocument
+
+CHUNK_SIZE = 1400
+CHUNK_OVERLAP = 200
+
+_SENTENCE = re.compile(r"(?<=[.;])\s+")
+
+
+def _chunk_section(section: ClauseSection) -> list[str]:
+    """Split a clause section's text into overlapping chunks."""
+    sentences = [s.strip() for s in _SENTENCE.split(section.text) if s.strip()]
+    chunks: list[str] = []
+    current = ""
+    for sentence in sentences:
+        if len(current) + len(sentence) + 1 > CHUNK_SIZE and current:
+            chunks.append(current.strip())
+            # overlap: keep the tail of the previous chunk
+            current = (current[-CHUNK_OVERLAP:] + " " + sentence).strip()
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        chunks.append(current.strip())
+    return chunks
+
+
+def ingest_pdf(
+    db: Session,
+    pdf_path: str,
+    standard_code: str,
+    title: str,
+    source_filename: Optional[str] = None,
+    store_copy: bool = False,
+) -> KnowledgeDocument:
+    """Parse, chunk, embed and store a standard document. Replaces any
+    existing document with the same ``standard_code``."""
+    sections = extract_clause_sections(pdf_path)
+    if not sections:
+        raise ValueError("No clause sections found — is this a recognized ISO-style PDF?")
+
+    existing = db.query(KnowledgeDocument).filter_by(standard_code=standard_code).first()
+    doc_id = existing.id if existing else str(uuid.uuid4())
+    if existing:
+        db.query(KnowledgeChunk).filter_by(document_id=doc_id).delete()
+        db.delete(existing)
+        db.flush()
+
+    # Persist a copy of the PDF for clause-level validation lookups.
+    stored_path: Optional[str] = None
+    kb_dir = Path(settings.upload_dir) / "kb"
+    kb_dir.mkdir(parents=True, exist_ok=True)
+    if store_copy:
+        dest = kb_dir / f"{doc_id}.pdf"
+        shutil.copyfile(pdf_path, dest)
+        stored_path = str(dest)
+    else:
+        stored_path = str(Path(pdf_path).resolve())
+
+    doc = KnowledgeDocument(
+        id=doc_id,
+        standard_code=standard_code,
+        title=title,
+        source_filename=source_filename or Path(pdf_path).name,
+        pdf_path=stored_path,
+        status="processing",
+    )
+    db.add(doc)
+    db.flush()
+
+    pieces: list[tuple[ClauseSection, str]] = []
+    for section in sections:
+        for content in _chunk_section(section):
+            pieces.append((section, content))
+
+    rows: list[KnowledgeChunk] = []
+    for i, (section, content) in enumerate(pieces):
+        rows.append(
+            KnowledgeChunk(
+                document_id=doc.id,
+                standard_code=standard_code,
+                clause_code=section.code,
+                clause_title=section.title,
+                page=section.page,
+                chunk_index=i,
+                content=content,
+            )
+        )
+
+    vectors = embeddings.embed_texts([content for _, content in pieces])
+    for row, vector in zip(rows, vectors):
+        row.embedding = vector
+
+    db.add_all(rows)
+    doc.chunk_count = len(rows)
+    doc.status = "ready"
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+def _to_vector_literal(vec: list[float]) -> str:
+    return "[" + ",".join(repr(float(v)) for v in vec) + "]"
+
+
+def vector_search(
+    db: Session,
+    query: str,
+    standard_code: Optional[str] = None,
+    clause_code: Optional[str] = None,
+    limit: int = 10,
+) -> list[dict]:
+    """Semantic search over ingested standard chunks.
+
+    On Postgres this uses the pgvector HNSW index (``<=>`` cosine distance);
+    elsewhere it falls back to in-Python cosine similarity.
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        return _vector_search_pgvector(db, query, standard_code, clause_code, limit)
+    return _vector_search_python(db, query, standard_code, clause_code, limit)
+
+
+def _vector_search_pgvector(
+    db: Session,
+    query: str,
+    standard_code: Optional[str],
+    clause_code: Optional[str],
+    limit: int,
+) -> list[dict]:
+    from sqlalchemy import text as sql_text
+
+    q = db.query(KnowledgeChunk)
+    if standard_code:
+        q = q.filter(KnowledgeChunk.standard_code == standard_code)
+    if not q.first():
+        return []
+
+    query_vec = _to_vector_literal(embeddings.embed_query(query))
+    clause = (clause_code or "").strip().lstrip("§") or None
+
+    conditions = []
+    params: dict = {"qvec": query_vec, "limit": limit}
+    if standard_code:
+        conditions.append("standard_code = :std")
+        params["std"] = standard_code
+    if clause:
+        conditions.append("(clause_code = :clause OR clause_code LIKE :clause_prefix)")
+        params["clause"] = clause
+        params["clause_prefix"] = f"{clause}.%"
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+    sql = f"""
+        SELECT standard_code, clause_code, clause_title, page, content,
+               embedding <=> CAST(:qvec AS vector) AS distance
+        FROM knowledge_chunks
+        {where}
+        ORDER BY embedding <=> CAST(:qvec AS vector)
+        LIMIT :limit
+    """
+    rows = db.execute(sql_text(sql), params).fetchall()
+    return [
+        {
+            "standard_code": r.standard_code,
+            "clause_code": r.clause_code,
+            "title": r.clause_title or "",
+            "page": r.page,
+            "excerpt": r.content[:600],
+            "score": round(1.0 - float(r.distance), 4),
+        }
+        for r in rows
+    ]
+
+
+def _vector_search_python(
+    db: Session,
+    query: str,
+    standard_code: Optional[str],
+    clause_code: Optional[str],
+    limit: int,
+) -> list[dict]:
+    q = db.query(KnowledgeChunk)
+    if standard_code:
+        q = q.filter(KnowledgeChunk.standard_code == standard_code)
+    chunks = q.all()
+    if not chunks:
+        return []
+
+    if clause_code:
+        clause = clause_code.strip().lstrip("§")
+        chunks = [
+            c
+            for c in chunks
+            if c.clause_code == clause or (c.clause_code or "").startswith(clause + ".")
+        ]
+
+    query_vec = embeddings.embed_query(query)
+    scored = sorted(
+        ((embeddings.cosine_similarity(query_vec, _to_list(c.embedding)), c) for c in chunks),
+        key=lambda item: item[0],
+        reverse=True,
+    )
+    return [
+        {
+            "standard_code": c.standard_code,
+            "clause_code": c.clause_code,
+            "title": c.clause_title or "",
+            "page": c.page,
+            "excerpt": c.content[:600],
+            "score": round(sim, 4),
+        }
+        for sim, c in scored[:limit]
+        if sim > 0
+    ]
+
+
+def _to_list(embedding) -> list[float]:
+    if embedding is None:
+        return []
+    if isinstance(embedding, (list, tuple)):
+        return [float(v) for v in embedding]
+    # numpy array from pgvector result processor
+    return [float(v) for v in embedding]
+
+
+def answer_question(
+    db: Session,
+    query: str,
+    standard_code: Optional[str] = None,
+    clause_code: Optional[str] = None,
+    top_k: int = 6,
+) -> dict:
+    """RAG: retrieve top chunks, then answer with a chat model grounded in them."""
+    chunks = vector_search(db, query, standard_code=standard_code, clause_code=clause_code, limit=top_k)
+    if not chunks:
+        return {
+            "answer": "No relevant excerpts were found in the ingested standards for this question.",
+            "sources": [],
+            "model": settings.chat_model,
+        }
+
+    context = "\n\n".join(
+        f"[Excerpt {i + 1} — {c.get('standard_code') or ''} §{c['clause_code']} {c['title']} (page {c['page']})]\n{c['excerpt']}"
+        for i, c in enumerate(chunks)
+    )
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are an expert assistant on management-system standards "
+                "(ISO 37001 anti-bribery, ISO 9001 quality, ISO 27001 information security, and related standards). "
+                "Answer the user's question using ONLY the provided standard excerpts. "
+                "Cite the clause code and page for every claim (e.g. '§8.2, p. 14'). "
+                "If the excerpts do not cover the question, say so explicitly. "
+                "This is informational guidance, not certification or legal advice."
+            ),
+        },
+        {
+            "role": "user",
+            "content": f"Standard excerpts:\n\n{context}\n\nQuestion: {query}",
+        },
+    ]
+    answer = embeddings.chat_completion(messages)
+    return {
+        "answer": answer,
+        "sources": [
+            {
+                "standard_code": c.get("standard_code"),
+                "clause_code": c.get("clause_code"),
+                "title": c.get("title") or "",
+                "page": c.get("page"),
+                "score": c.get("score", 0),
+            }
+            for c in chunks
+        ],
+        "model": settings.chat_model,
+    }

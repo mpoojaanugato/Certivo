@@ -22,6 +22,20 @@ class Settings(BaseSettings):
     # Org used by the dev user when no X-Org-* header is supplied.
     dev_org_slug: str = ""
 
+    # Embeddings for the vector knowledge base. Any OpenAI-compatible
+    # /embeddings endpoint works (OpenAI, OpenRouter, Together, Ollama, etc.).
+    # When unset, knowledge search falls back to keyword matching.
+    embedding_base_url: str = "https://api.openai.com/v1"
+    embedding_api_key: str = ""
+    embedding_model: str = "text-embedding-3-small"
+    embedding_dimensions: int = 1536
+
+    # Chat model for RAG answers (OpenAI-compatible /chat/completions).
+    # Defaults to the embeddings endpoint/model settings when unset.
+    chat_base_url: str = ""
+    chat_api_key: str = ""
+    chat_model: str = "llama3.2:3b"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

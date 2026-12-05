@@ -6,6 +6,9 @@ from uuid import uuid4
 
 from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+from pgvector.sqlalchemy import Vector
+
+from app.config import settings
 
 from app.database import Base
 
@@ -587,6 +590,42 @@ class AuditReport(Base):
     conclusion: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     configuration: Mapped[dict] = mapped_column(JSON, default=dict)
     status: Mapped[str] = mapped_column(String, default="draft")
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class KnowledgeDocument(Base):
+    """A master standard document (e.g. ISO 37001:2025, ISO 9001:2026) ingested
+    into the vector knowledge base."""
+
+    __tablename__ = "knowledge_documents"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    standard_code: Mapped[str] = mapped_column(String, unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    source_filename: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    pdf_path: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="processing")  # processing | ready | error
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    chunks: Mapped[list["KnowledgeChunk"]] = relationship(cascade="all, delete-orphan")
+
+
+class KnowledgeChunk(Base):
+    __tablename__ = "knowledge_chunks"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    document_id: Mapped[str] = mapped_column(String, ForeignKey("knowledge_documents.id", ondelete="CASCADE"))
+    standard_code: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    clause_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    clause_title: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    page: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    chunk_index: Mapped[int] = mapped_column(Integer, default=0)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    # pgvector VECTOR on Postgres; SQLite accepts the type name and stores the
+    # '[...]' text representation, which still round-trips through the type.
+    embedding: Mapped[list] = mapped_column(Vector(settings.embedding_dimensions), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

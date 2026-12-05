@@ -1,40 +1,64 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Field, PageHeader, PrimaryButton, StatusBadge, inputClass } from "@/components/ui";
-import { api } from "@/lib/api";
-
-type SearchResult = { clause_code: string; title: string; page: number; excerpt: string; score: number };
-type Validation = {
-  clause_code: string;
-  title: string;
-  result: string;
-  summary: string;
-  requirements: { requirement: string; status: string; matched_terms: string[] }[];
-  pages: number[];
-  limitation: string;
-};
+import {
+  askKnowledge,
+  listStandards,
+  searchKnowledge,
+  validateKnowledge,
+  type AskResult,
+  type SearchResult,
+  type Standard,
+  type Validation,
+} from "@/lib/knowledge";
 
 export default function KnowledgeBasePage() {
   const [query, setQuery] = useState("");
   const [clause, setClause] = useState("");
   const [details, setDetails] = useState("");
+  const [standard, setStandard] = useState("");
+  const [standards, setStandards] = useState<Standard[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [validation, setValidation] = useState<Validation | null>(null);
+  const [askQuery, setAskQuery] = useState("");
+  const [askResult, setAskResult] = useState<AskResult | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [askBusy, setAskBusy] = useState(false);
+
+  useEffect(() => {
+    listStandards().then(setStandards).catch(() => setStandards([]));
+  }, []);
 
   async function search() {
     if (!query.trim()) return;
     setBusy(true);
     setError("");
     try {
-      const suffix = clause.trim() ? `&clause=${encodeURIComponent(clause.trim())}` : "";
-      setResults(await api<SearchResult[]>(`/knowledge/search?query=${encodeURIComponent(query.trim())}${suffix}`));
+      setResults(
+        await searchKnowledge(query.trim(), {
+          clause: clause.trim() || undefined,
+          standard: standard || undefined,
+        })
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Search failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function ask() {
+    if (!askQuery.trim()) return;
+    setAskBusy(true);
+    setError("");
+    try {
+      setAskResult(await askKnowledge({ query: askQuery.trim(), standard: standard || undefined }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Ask failed");
+    } finally {
+      setAskBusy(false);
     }
   }
 
@@ -43,10 +67,7 @@ export default function KnowledgeBasePage() {
     setBusy(true);
     setError("");
     try {
-      setValidation(await api<Validation>("/knowledge/validate", {
-        method: "POST",
-        body: JSON.stringify({ clause_code: clause.trim(), details: details.trim() }),
-      }));
+      setValidation(await validateKnowledge(clause.trim(), details.trim(), standard || undefined));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Validation failed");
     } finally {
@@ -57,9 +78,66 @@ export default function KnowledgeBasePage() {
   return (
     <div>
       <PageHeader
-        title="ISO Knowledge Base"
-        subtitle="Search the supplied ISO 37001:2025 PDF and check submitted evidence against clause requirements."
+        title="Standards Knowledge Base"
+        subtitle="Semantic search across ingested management-system standards (ISO 37001, ISO 9001, …). Results cite the source clause and page."
       />
+      <div className="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-soft">
+        <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard</span>
+        <select
+          className={`${inputClass} w-auto`}
+          value={standard}
+          onChange={(e) => setStandard(e.target.value)}
+        >
+          <option value="">ISO 37001:2025 (default)</option>
+          {standards.filter((s) => s.standard_code !== "ISO 37001:2025").map((s) => (
+            <option key={s.id} value={s.standard_code}>
+              {s.standard_code} — {s.title} ({s.chunk_count} chunks)
+            </option>
+          ))}
+        </select>
+        {standards.length > 0 && (
+          <span className="text-xs text-slate-400">
+            {standards.map((s) => `${s.standard_code}: ${s.chunk_count} chunks`).join(" · ")}
+          </span>
+        )}
+      </div>
+      <section className="mb-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+        <h2 className="text-base font-semibold text-slate-900">Ask the assistant</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Answers are generated from the ingested standard excerpts (RAG) and cite clause + page.
+        </p>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <input
+            className={`${inputClass} flex-1`}
+            value={askQuery}
+            onChange={(e) => setAskQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && ask()}
+            placeholder="e.g. What does the standard require for gifts and hospitality?"
+          />
+          <PrimaryButton color="blue" onClick={ask}>
+            {askBusy ? "Thinking..." : "Ask"}
+          </PrimaryButton>
+        </div>
+        {askResult ? (
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <p className="text-sm leading-6 text-slate-700 whitespace-pre-wrap">{askResult.answer}</p>
+            {askResult.sources.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {askResult.sources.map((s, i) => (
+                  <span
+                    key={i}
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-600"
+                  >
+                    {s.standard_code ? `${s.standard_code} ` : ""}§{s.clause_code}
+                    {s.page ? ` · p.${s.page}` : ""}
+                  </span>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-[11px] text-slate-400">model: {askResult.model}</p>
+          </div>
+        ) : null}
+      </section>
       <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
           <h2 className="text-base font-semibold text-slate-900">Ask the standard</h2>
@@ -71,13 +149,15 @@ export default function KnowledgeBasePage() {
             <Field label="Limit to clause (optional)">
               <input className={inputClass} value={clause} onChange={(e) => setClause(e.target.value)} placeholder="e.g. 5.2 or 8.2" />
             </Field>
-            <PrimaryButton color="blue" onClick={search}>{busy ? "Working..." : "Search PDF"}</PrimaryButton>
+            <PrimaryButton color="blue" onClick={search}>{busy ? "Working..." : "Search"}</PrimaryButton>
           </div>
           <div className="mt-5 space-y-3">
-            {results.map((result) => (
-              <article key={`${result.clause_code}-${result.page}`} className="border-l-2 border-blue-400 pl-3">
+            {results.map((result, i) => (
+              <article key={`${result.standard_code}-${result.clause_code}-${result.page}-${i}`} className="border-l-2 border-blue-400 pl-3">
                 <div className="flex items-center justify-between gap-3">
-                  <h3 className="text-sm font-semibold text-slate-900">§{result.clause_code} {result.title}</h3>
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    {result.standard_code ? `${result.standard_code} ` : ""}§{result.clause_code} {result.title}
+                  </h3>
                   <span className="shrink-0 text-xs text-slate-400">p. {result.page}</span>
                 </div>
                 <p className="mt-1 text-sm leading-6 text-slate-600">{result.excerpt}</p>

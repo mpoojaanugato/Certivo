@@ -14,7 +14,8 @@ from app.database import Base  # noqa: E402
 import app.models  # noqa: E402,F401  (register all tables)
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.database_url)
+# Escape % for configparser interpolation (URLs may contain %XX escapes).
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

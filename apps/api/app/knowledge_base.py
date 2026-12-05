@@ -23,40 +23,46 @@ class ClauseSection:
     text: str
 
 
+def extract_clause_sections(pdf_path: str | Path) -> list[ClauseSection]:
+    """Parse a standard's PDF into clause sections (code, title, page, text)."""
+    path = Path(pdf_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Knowledge-base PDF not found: {path}")
+
+    sections: list[ClauseSection] = []
+    current_code: Optional[str] = None
+    current_title = ""
+    current_page = 1
+    current_lines: list[str] = []
+
+    def flush() -> None:
+        if current_code and current_lines:
+            sections.append(ClauseSection(current_code, current_title, current_page, " ".join(current_lines)))
+
+    for page_number, page in enumerate(PdfReader(str(path)).pages, start=1):
+        text = page.extract_text() or ""
+        for raw_line in text.splitlines():
+            line = re.sub(r"\s+", " ", raw_line).strip()
+            match = CLAUSE_HEADING.match(line)
+            if match and KnowledgeBase._is_clause(match.group(1)):
+                flush()
+                current_code = match.group(1)
+                current_title = match.group(2).strip(" .")
+                current_page = page_number
+                current_lines = []
+            elif current_code and line:
+                current_lines.append(line)
+    flush()
+    return sections
+
+
 class KnowledgeBase:
     def __init__(self, pdf_path: str):
         self.pdf_path = Path(pdf_path)
         self.sections = self._load()
 
     def _load(self) -> list[ClauseSection]:
-        if not self.pdf_path.exists():
-            raise FileNotFoundError(f"Knowledge-base PDF not found: {self.pdf_path}")
-
-        sections: list[ClauseSection] = []
-        current_code: Optional[str] = None
-        current_title = ""
-        current_page = 1
-        current_lines: list[str] = []
-
-        def flush() -> None:
-            if current_code and current_lines:
-                sections.append(ClauseSection(current_code, current_title, current_page, " ".join(current_lines)))
-
-        for page_number, page in enumerate(PdfReader(str(self.pdf_path)).pages, start=1):
-            text = page.extract_text() or ""
-            for raw_line in text.splitlines():
-                line = re.sub(r"\s+", " ", raw_line).strip()
-                match = CLAUSE_HEADING.match(line)
-                if match and self._is_clause(match.group(1)):
-                    flush()
-                    current_code = match.group(1)
-                    current_title = match.group(2).strip(" .")
-                    current_page = page_number
-                    current_lines = []
-                elif current_code and line:
-                    current_lines.append(line)
-        flush()
-        return sections
+        return extract_clause_sections(self.pdf_path)
 
     @staticmethod
     def _is_clause(code: str) -> bool:
