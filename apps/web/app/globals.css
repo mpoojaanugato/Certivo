@@ -1,0 +1,62 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-page: #f3f7fc;
+  --bg-surface: rgba(255, 255, 255, 0.72);
+  --bg-panel: #ffffff;
+  --border-soft: rgba(15, 35, 61, 0.08);
+  --text-primary: #14233d;
+  --text-secondary: #5a6b86;
+  --accent: #2f6fed;
+  --accent-strong: #173d75;
+  --navy: #0f233d;
+  --font-sans: "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: var(--font-sans);
+}
+
+body {
+  @apply min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(82,145,255,0.18),transparent_28%),linear-gradient(180deg,#f5f8ff_0%,#edf3fb_100%)] text-slate-800 antialiased;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+}
+
+* {
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.12);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(47, 111, 237, 0.35);
+  border-radius: 9999px;
+}
+
+::selection {
+  background: rgba(47, 111, 237, 0.2);
+}
+
+@layer components {
+  .esdx-surface {
+    @apply rounded-2xl border border-slate-200/80 bg-white/80 shadow-soft backdrop-blur-sm;
+  }
+
+  .esdx-subtle {
+    @apply rounded-xl border border-slate-200/70 bg-slate-50/80;
+  }
+}

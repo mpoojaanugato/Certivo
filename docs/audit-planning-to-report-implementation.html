@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Audit Planning to Audit Report - Implementation</title>
+<style>
+@page { size: A4; margin: 18mm 16mm; }
+* { box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #182338; line-height: 1.5; font-size: 10.5pt; }
+h1 { color: #102b4e; font-size: 27pt; margin: 0 0 8px; }
+h2 { color: #0d4d72; font-size: 18pt; border-bottom: 2px solid #65b7c9; padding-bottom: 5px; margin-top: 26px; }
+h3 { color: #254c62; font-size: 12.5pt; margin-bottom: 4px; }
+.subtitle { color: #527080; font-size: 13pt; margin-bottom: 22px; }
+.cover { border-left: 7px solid #0d7895; padding: 22px 25px; background: #eef8fa; margin-bottom: 25px; }
+.badge { display: inline-block; background: #0d7895; color: white; padding: 4px 9px; border-radius: 12px; font-size: 8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.route { display: inline-block; background: #f0f4f7; color: #174c67; padding: 3px 7px; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 9pt; }
+ul { margin-top: 5px; padding-left: 21px; }
+li { margin: 3px 0; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.card { border: 1px solid #d7e2e8; border-radius: 7px; padding: 11px 13px; background: #fbfdfe; }
+.card strong { color: #0d4d72; }
+table { width: 100%; border-collapse: collapse; margin: 10px 0; }
+th { background: #123653; color: white; text-align: left; }
+th, td { padding: 7px 8px; border: 1px solid #d7e2e8; vertical-align: top; }
+tr:nth-child(even) { background: #f7fafb; }
+.flow { background: #f3f8f8; border: 1px solid #b9dadd; padding: 13px; border-radius: 7px; font-family: ui-monospace, monospace; white-space: pre-line; }
+.note { background: #fff7df; border-left: 4px solid #e2a51d; padding: 9px 12px; }
+.ok { color: #087344; font-weight: 600; }
+.small { color: #5c7080; font-size: 9pt; }
+footer { margin-top: 28px; border-top: 1px solid #d7e2e8; padding-top: 8px; color: #6b7d87; font-size: 8.5pt; }
+</style>
+</head>
+<body>
+<div class="cover">
+<span class="badge">ISO 37001:2025 ABMS Prototype</span>
+<h1>Audit Planning to Audit Report</h1>
+<div class="subtitle">Implementation specification for the connected audit workpaper workflow</div>
+<p>This document describes what is implemented across stages 1 through 6: planning, checklist execution, evidence, findings, reporting, and cross-module traceability.</p>
+</div>
+
+<h2>1. Audit Planning</h2>
+<p><span class="route">/audit/planning</span></p>
+<p>Creates and manages the audit record before fieldwork begins.</p>
+<div class="grid"><div class="card"><strong>Implemented</strong><ul><li>Create audit plans with audit number, organization, standard, type, objective, and criteria.</li><li>Set dates, meetings, report due date, scope, locations, functions, activities, and processes.</li><li>Assign lead auditor, auditors, technical experts, and observers.</li><li>Track draft, planned, ready, in progress, completed, report draft, report issued, closed, and cancelled statuses.</li></ul></div><div class="card"><strong>Actions and API</strong><ul><li>Duplicate and archive audit plans with a reason.</li><li>Navigate directly to checklist, evidence, findings, and report.</li><li><span class="route">GET/POST /v1/audit-planning</span></li><li><span class="route">POST /v1/audit-planning/{id}/duplicate</span></li><li><span class="route">POST /v1/audit-planning/{id}/archive</span></li></ul></div></div>
+<p class="small">Storage: <b>audit_processes</b>.</p>
+
+<h2>2. Audit Checklist</h2>
+<p><span class="route">/audit/checklist/:auditId</span></p>
+<p>The live auditor workpaper for assessing ISO 37001 requirements.</p>
+<ul><li>Navigate clause groups 4 through 10 and display requirements by clause.</li><li>Assess conforming, nonconforming, observation, OFI, N/A, or not assessed.</li><li>Capture auditor notes and assessment summary.</li><li>Show progress percentage and assessment counts.</li><li>Link evidence to assessments and create findings from requirement context.</li><li>Persist requirements, assessments, and evidence through the API.</li><li>Provide fallback sample requirements when no live requirements have been seeded.</li></ul>
+<p class="small">API: <span class="route">/v1/audit-planning/{id}/requirements</span>, <span class="route">/v1/audit-requirements/{id}/assessment</span>, and <span class="route">/v1/audit-assessments/{id}/evidence</span>. Storage: <b>audit_requirements</b>, <b>audit_assessments</b>, and <b>audit_evidence</b>.</p>
+
+<h2>3. Evidence Repository</h2>
+<p><span class="route">/audit/evidence/:auditId</span></p>
+<p>A centralized repository for objective evidence with links back to the audit workpaper.</p>
+<div class="grid"><div class="card"><strong>Dashboard</strong><ul><li>Total and type counts.</li><li>Search title, description, source, and process.</li><li>Filter by type, clause, and process.</li><li>Show date, source, collector, clause, process, and traceability.</li></ul></div><div class="card"><strong>Supported types</strong><ul><li>Document, Record, Interview, Observation.</li><li>Sample, Photograph, System Record, Other.</li><li>Standard add-evidence form with attachment reference.</li></ul></div></div>
+<h3>Interview workflow</h3><p>Captures interviewee, position, department, date, auditor, questions, and responses, then saves the completed interview as evidence.</p>
+<h3>Sampling workflow</h3><p>Captures population, sample size, sampling method, and sampled records, then saves the sample as evidence for later report use.</p>
+<h3>Traceability</h3><p>Evidence can contain an audit link, assessment link, linked requirement IDs, linked finding IDs, clause, process, and collector. Legacy evidence linked through an assessment is also included in the centralized repository.</p>
+<p class="small">API: <span class="route">GET/POST /v1/audit-evidence/{audit_id}</span>. Storage: <b>audit_evidence</b>.</p>
+
+<h2>4. Findings</h2>
+<p><span class="route">/audit/findings/:auditId</span></p>
+<p>Captures defensible audit conclusions without collapsing the reasoning into one description field.</p>
+<div class="grid"><div class="card"><strong>Dashboard</strong><ul><li>Total findings.</li><li>Major NC, Minor NC, Observation, and OFI counts.</li><li>List with ID, clause, process, type, status, and evidence count.</li></ul></div><div class="card"><strong>Structured form</strong><ul><li>Finding type: Major NC, Minor NC, Observation, OFI.</li><li>Audit, clause, process, auditor, and title.</li><li>Requirement / criterion.</li><li>Objective evidence.</li><li>Statement of nonconformity.</li><li>Draft or Final status.</li></ul></div></div>
+<h3>Finding quality check</h3><p>The page verifies clause, criterion, objective evidence, linked evidence, process, and classification. The finding is marked <b>READY</b> only when all required checks pass.</p>
+<p class="small">API: <span class="route">GET/POST /v1/audit-findings/{audit_id}</span>. Storage: <b>audit_findings</b>.</p>
+
+<h2>5. Audit Report</h2>
+<p><span class="route">/audit/report/:auditId</span></p>
+<p>Turns captured planning, checklist, evidence, and finding data into a structured report without retyping workpaper results.</p>
+<h3>Report readiness</h3><p>Checks audit information, scope, team, processes, checklist completion, evidence availability, and finding completion. It calculates an overall completion percentage and displays unresolved items.</p>
+<h3>Configuration and preview</h3><ul><li>Templates: ISO 37001 Internal Audit, Gap Assessment, Supplier Audit, or Custom Template.</li><li>Optional sections: Executive Summary, Scope, Team, Methodology, Results, Findings, Evidence Summary, Conclusion, and Appendix.</li><li>Automatically displays organization, standard, audit number, dates, lead auditor, scope, processes, and assessment statistics.</li><li>Calculates assessed, conforming, nonconforming, observation, OFI, N/A, evidence, and finding totals.</li></ul>
+<h3>Auditor control and export</h3><p>The conclusion begins as a system draft but remains editable. The auditor retains final control. Available actions are browser print / PDF preview, Word-compatible document download, and report configuration persistence.</p>
+<p class="small">API: <span class="route">GET/POST /v1/audit-report/{audit_id}</span>. Storage: <b>audit_reports</b>.</p>
+
+<h2>6. Cross-module Traceability</h2>
+<div class="flow">Audit Planning
+  AUD-001
+      |
+      v
+Audit Checklist
+  Clause 8.2
+  Assessment: Nonconforming
+      |
+      v
+Evidence Repository
+  EV-0024 - Supplier ABC due diligence record
+      |
+      v
+Finding
+  F-003 - Minor NC - Requirement 8.2 - Evidence EV-0024
+      |
+      v
+Audit Report
+  Finding and objective evidence appear in report results</div>
+<table><tr><th>Link</th><th>Implementation</th></tr><tr><td>Audit to evidence</td><td>Evidence has a direct audit link and can also be discovered through its checklist assessment.</td></tr><tr><td>Requirement to finding</td><td>Findings validate that the selected requirement belongs to the audit.</td></tr><tr><td>Finding to evidence</td><td>Findings store linked evidence IDs selected by the auditor.</td></tr><tr><td>Workpapers to report</td><td>Report readiness and result counts are calculated from live audit records.</td></tr><tr><td>Navigation</td><td>Audit Planning links directly to Checklist, Evidence, Findings, and Report.</td></tr></table>
+
+<h2>Current Prototype Limitations</h2>
+<div class="note"><ul><li>Attachment fields store a filename or reference; binary upload storage is not yet implemented.</li><li>PDF output uses browser print/preview rather than a server-side PDF service.</li><li>Word export is Word-compatible HTML rather than a fully formatted DOCX package.</li><li>Requirements must be seeded or created through the API for a fully populated live checklist.</li><li>Corrective actions, action evidence, verification, client delivery, email, and report revisions are planned for a later phase.</li></ul></div>
+
+<h2>Validation</h2>
+<ul><li class="ok">Frontend TypeScript compilation passes with <span class="route">npx tsc --noEmit</span>.</li><li class="ok">Backend Python modules compile successfully.</li><li class="ok">FastAPI starts successfully and registers the audit workpaper routes.</li><li class="ok">SQLite migration supports standalone evidence records.</li><li class="ok">Evidence, findings, and report pages return HTTP 200 from the running Next.js server.</li></ul>
+<footer>ISO 37001:2025 ABMS prototype · Audit Planning to Audit Report implementation · 17 September 2026</footer>
+</body>
+</html>

@@ -1,0 +1,129 @@
+"use client";
+
+import { useState } from "react";
+import { Field, PageHeader, PrimaryButton, StatusBadge, inputClass } from "@/components/ui";
+import { api } from "@/lib/api";
+
+type SearchResult = { clause_code: string; title: string; page: number; excerpt: string; score: number };
+type Validation = {
+  clause_code: string;
+  title: string;
+  result: string;
+  summary: string;
+  requirements: { requirement: string; status: string; matched_terms: string[] }[];
+  pages: number[];
+  limitation: string;
+};
+
+export default function KnowledgeBasePage() {
+  const [query, setQuery] = useState("");
+  const [clause, setClause] = useState("");
+  const [details, setDetails] = useState("");
+  const [results, setResults] = useState<SearchResult[]>([]);
+  const [validation, setValidation] = useState<Validation | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function search() {
+    if (!query.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const suffix = clause.trim() ? `&clause=${encodeURIComponent(clause.trim())}` : "";
+      setResults(await api<SearchResult[]>(`/knowledge/search?query=${encodeURIComponent(query.trim())}${suffix}`));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Search failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function validate() {
+    if (!clause.trim() || !details.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      setValidation(await api<Validation>("/knowledge/validate", {
+        method: "POST",
+        body: JSON.stringify({ clause_code: clause.trim(), details: details.trim() }),
+      }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Validation failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="ISO Knowledge Base"
+        subtitle="Search the supplied ISO 37001:2025 PDF and check submitted evidence against clause requirements."
+      />
+      <div className="grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h2 className="text-base font-semibold text-slate-900">Ask the standard</h2>
+          <p className="mt-1 text-sm text-slate-500">Use a topic, question, or clause number. Results include source pages.</p>
+          <div className="mt-4 space-y-3">
+            <Field label="Question or search terms">
+              <input className={inputClass} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} placeholder="e.g. anti-bribery policy communication" />
+            </Field>
+            <Field label="Limit to clause (optional)">
+              <input className={inputClass} value={clause} onChange={(e) => setClause(e.target.value)} placeholder="e.g. 5.2 or 8.2" />
+            </Field>
+            <PrimaryButton color="blue" onClick={search}>{busy ? "Working..." : "Search PDF"}</PrimaryButton>
+          </div>
+          <div className="mt-5 space-y-3">
+            {results.map((result) => (
+              <article key={`${result.clause_code}-${result.page}`} className="border-l-2 border-blue-400 pl-3">
+                <div className="flex items-center justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-slate-900">§{result.clause_code} {result.title}</h3>
+                  <span className="shrink-0 text-xs text-slate-400">p. {result.page}</span>
+                </div>
+                <p className="mt-1 text-sm leading-6 text-slate-600">{result.excerpt}</p>
+              </article>
+            ))}
+            {results.length === 0 ? <p className="text-sm text-slate-400">Search results will appear here.</p> : null}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-soft">
+          <h2 className="text-base font-semibold text-slate-900">Validate your details</h2>
+          <p className="mt-1 text-sm text-slate-500">Paste a policy, procedure, register entry, or implementation summary.</p>
+          <div className="mt-4 space-y-3">
+            <Field label="Clause">
+              <input className={inputClass} value={clause} onChange={(e) => setClause(e.target.value)} placeholder="e.g. 5.2" />
+            </Field>
+            <Field label="Details or evidence">
+              <textarea className={inputClass} rows={7} value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Describe what exists, who approved it, how it is communicated, and what records are retained..." />
+            </Field>
+            <PrimaryButton onClick={validate}>{busy ? "Checking..." : "Check completeness"}</PrimaryButton>
+          </div>
+          {validation ? (
+            <div className="mt-5 border-t border-slate-100 pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="font-semibold text-slate-900">§{validation.clause_code} {validation.title}</h3>
+                  <p className="mt-1 text-sm text-slate-600">{validation.summary}</p>
+                </div>
+                <StatusBadge value={validation.result.replaceAll("_", " ")} />
+              </div>
+              <ul className="mt-4 space-y-2">
+                {validation.requirements.map((item, index) => (
+                  <li key={`${item.requirement}-${index}`} className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-sm">
+                    <div className="flex items-start justify-between gap-3">
+                      <span className="leading-5 text-slate-700">{item.requirement}</span>
+                      <StatusBadge value={item.status.replaceAll("_", " ")} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs leading-5 text-slate-500">Pages: {validation.pages.join(", ")} · {validation.limitation}</p>
+            </div>
+          ) : null}
+          {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
+        </section>
+      </div>
+    </div>
+  );
+}

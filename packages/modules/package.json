@@ -1,0 +1,6 @@
+{
+  "name": "iso37001-ams-modules",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Canonical module + ISO 37001:2025 clause map used by the web app."
+}
