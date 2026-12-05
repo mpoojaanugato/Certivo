@@ -8,7 +8,16 @@ const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
  * in local dev mode: the API scopes requests to a synthetic dev tenant and no
  * login is required.
  */
-export const supabase: SupabaseClient | null =
-  url && anonKey ? createClient(url, anonKey) : null;
+function createSupabaseClient(): SupabaseClient | null {
+  if (!url || !anonKey) return null;
+  try {
+    return createClient(url, anonKey);
+  } catch (err) {
+    console.error("Invalid Supabase configuration — running without auth:", err);
+    return null;
+  }
+}
+
+export const supabase: SupabaseClient | null = createSupabaseClient();
 
 export const authEnabled = Boolean(supabase);
