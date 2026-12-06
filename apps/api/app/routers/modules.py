@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app import standards
 from app.crud_factory import crud_router
 from app.database import get_db
 from app.models import (
@@ -33,6 +34,7 @@ from app.models import (
     Policy,
     PolicyRevision,
     Risk,
+    StandardClause,
     Supplier,
     ObjectiveResult,
     OrganizationalIssue,
@@ -135,8 +137,14 @@ router.include_router(
 
 
 @router.get("/clauses", response_model=list[ClauseOut], tags=["core"])
-def list_clauses(db: Session = Depends(get_db)):
-    return db.query(IsoClause).order_by(IsoClause.code).all()
+def list_clauses(standard: str = standards.DEFAULT_STANDARD, db: Session = Depends(get_db)):
+    standards.ensure_standard_clauses(db)
+    return (
+        db.query(StandardClause)
+        .filter(StandardClause.standard_code == standard)
+        .order_by(StandardClause.code)
+        .all()
+    )
 
 
 @router.get("/policies")

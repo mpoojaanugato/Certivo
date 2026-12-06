@@ -6,9 +6,9 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app import auth
+from app import auth, standards
 from app.database import get_db
-from app.models import Document, IsoClause, Ncr, Organization, Procedure
+from app.models import Document, IsoClause, Ncr, Organization, Procedure, StandardClause
 from app.schemas import ClauseOut, DocumentIn, DocumentOut, NcrIn, NcrOut, OrganizationOut, ProcedureIn, ProcedureOut
 
 router = APIRouter(tags=["core"])
@@ -32,8 +32,14 @@ def read_org(db: Session = Depends(get_db)):
 
 
 @router.get("/clauses", response_model=list[ClauseOut])
-def list_clauses(db: Session = Depends(get_db)):
-    return db.query(IsoClause).order_by(IsoClause.code).all()
+def list_clauses(standard: str = standards.DEFAULT_STANDARD, db: Session = Depends(get_db)):
+    standards.ensure_standard_clauses(db)
+    return (
+        db.query(StandardClause)
+        .filter(StandardClause.standard_code == standard)
+        .order_by(StandardClause.code)
+        .all()
+    )
 
 
 @router.get("/documents", response_model=list[DocumentOut])

@@ -15,15 +15,23 @@ from typing import Optional
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app import embeddings
+from app import embeddings, standards
 from app.config import settings
 from app.knowledge_base import ClauseSection, KnowledgeBase, extract_clause_sections
-from app.models import KnowledgeChunk, KnowledgeDocument
+from app.models import KnowledgeChunk, KnowledgeDocument, StandardClause
 
 CHUNK_SIZE = 1400
 CHUNK_OVERLAP = 200
 
 _SENTENCE = re.compile(r"(?<=[.;])\s+")
+
+# Requirement lead-ins the parser sometimes tags as headings (e.g. OCR'd PDFs
+# where "5.2.1 Top management shall establish..." is a numbered requirement,
+# not a clause). Excluded from the clause tree.
+_SENTENCE_TITLE = re.compile(
+    r"^(?:The organization|Documented information|When |be |a\)|An |If |The )",
+    re.IGNORECASE,
+)
 
 
 def _chunk_section(section: ClauseSection) -> list[str]:
@@ -43,6 +51,34 @@ def _chunk_section(section: ClauseSection) -> list[str]:
     return chunks
 
 
+def _sync_standard_clauses(db: Session, standard_code: str, sections: list[ClauseSection]) -> None:
+    """Upsert clause-tree rows derived from the ingested sections so
+    ``/clauses?standard=`` reflects the actual standard text."""
+    codes = {s.code for s in sections}
+    existing = {
+        row.code
+        for row in db.query(StandardClause.code)
+        .filter(StandardClause.standard_code == standard_code)
+        .all()
+    }
+    seen = set()
+    for section in sections:
+        if section.code in seen or _SENTENCE_TITLE.match(section.title):
+            continue
+        seen.add(section.code)
+        if section.code in existing:
+            continue
+        db.add(
+            StandardClause(
+                standard_code=standard_code,
+                code=section.code,
+                title=section.title[:200],
+                parent_code=standards.parent_for(section.code, codes | existing),
+            )
+        )
+    db.flush()
+
+
 def ingest_pdf(
     db: Session,
     pdf_path: str,
@@ -56,6 +92,8 @@ def ingest_pdf(
     sections = extract_clause_sections(pdf_path)
     if not sections:
         raise ValueError("No clause sections found — is this a recognized ISO-style PDF?")
+
+    _sync_standard_clauses(db, standard_code, sections)
 
     existing = db.query(KnowledgeDocument).filter_by(standard_code=standard_code).first()
     doc_id = existing.id if existing else str(uuid.uuid4())

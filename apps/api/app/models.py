@@ -62,6 +62,22 @@ class IsoClause(Base):
     parent_code: Mapped[Optional[str]] = mapped_column(String, ForeignKey("iso_clauses.code"), nullable=True)
 
 
+class StandardClause(Base):
+    """Clause tree for a specific standard edition (multi-standard aware).
+
+    ``iso_clauses`` remains the legacy single-standard table; this table holds
+    one row per (standard_code, clause code) so ISO 9001, ISO 14001, etc. can
+    coexist without colliding on clause codes.
+    """
+
+    __tablename__ = "standard_clauses"
+
+    standard_code: Mapped[str] = mapped_column(String, primary_key=True)
+    code: Mapped[str] = mapped_column(String, primary_key=True)
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    parent_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+
+
 class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (UniqueConstraint("org_id", "doc_no"),)
