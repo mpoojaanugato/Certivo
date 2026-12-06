@@ -12,7 +12,7 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app import embeddings, standards
@@ -165,9 +165,12 @@ def ingest_pdf(
             )
         )
 
-    vectors = embeddings.embed_texts([content for _, content in pieces])
-    for row, vector in zip(rows, vectors):
-        row.embedding = vector
+    if embeddings.embeddings_configured():
+        vectors = embeddings.embed_texts([content for _, content in pieces])
+        for row, vector in zip(rows, vectors):
+            row.embedding = vector
+    # else: chunks are stored with embedding=NULL and remain searchable via
+    # keyword/full-text search (see keyword_search).
 
     db.add_all(rows)
     doc.chunk_count = len(rows)
@@ -197,6 +200,8 @@ def vector_search(
     clause can't fill the whole top-k; clause-scoped searches return the
     best matches within that clause unchanged.
     """
+    if not embeddings.embeddings_configured():
+        return keyword_search(db, query, standard_code, clause_code, limit)
     fetch_limit = limit if clause_code else limit * 5
     if db.get_bind().dialect.name == "postgresql":
         results = _vector_search_pgvector(db, query, standard_code, clause_code, fetch_limit)
@@ -205,6 +210,80 @@ def vector_search(
     if clause_code:
         return results[:limit]
     return _diversify_by_clause(results, limit)
+
+
+def _chunk_dict(c: KnowledgeChunk, score: float) -> dict:
+    return {
+        "standard_code": c.standard_code,
+        "clause_code": c.clause_code,
+        "title": c.clause_title or "",
+        "page": c.page,
+        "excerpt": c.content[:600],
+        "score": round(score, 4),
+    }
+
+
+def keyword_search(
+    db: Session,
+    query: str,
+    standard_code: Optional[str] = None,
+    clause_code: Optional[str] = None,
+    limit: int = 10,
+) -> list[dict]:
+    """Lexical search over chunk content — works with or without embeddings.
+
+    Postgres uses ``to_tsvector``/``ts_rank`` full-text search; other
+    dialects (SQLite dev) fall back to term-frequency scoring in Python.
+    """
+    if not query.strip():
+        return []
+
+    fetch_limit = limit if clause_code else limit * 5
+    if db.get_bind().dialect.name == "postgresql":
+        ts_query = func.plainto_tsquery("english", query)
+        rank = func.ts_rank(func.to_tsvector("english", KnowledgeChunk.content), ts_query)
+        stmt = (
+            db.query(KnowledgeChunk, rank.label("rank"))
+            .filter(func.to_tsvector("english", KnowledgeChunk.content).op("@@")(ts_query))
+        )
+        if standard_code:
+            stmt = stmt.filter(KnowledgeChunk.standard_code == standard_code)
+        if clause_code:
+            clause = clause_code.strip().lstrip("§")
+            stmt = stmt.filter(
+                or_(
+                    KnowledgeChunk.clause_code == clause,
+                    KnowledgeChunk.clause_code.like(f"{clause}.%"),
+                )
+            )
+        rows = stmt.order_by(rank.desc()).limit(fetch_limit).all()
+        results = [_chunk_dict(c, float(r)) for c, r in rows]
+    else:
+        terms = [t for t in re.findall(r"[a-z0-9]+", query.lower()) if len(t) > 2]
+        q = db.query(KnowledgeChunk)
+        if standard_code:
+            q = q.filter(KnowledgeChunk.standard_code == standard_code)
+        chunks = q.all()
+        if clause_code:
+            clause = clause_code.strip().lstrip("§")
+            chunks = [
+                c
+                for c in chunks
+                if c.clause_code == clause or (c.clause_code or "").startswith(clause + ".")
+            ]
+        scored = []
+        for c in chunks:
+            text = (c.content or "").lower()
+            clause_text = (c.clause_code or "").lower() + " " + (c.clause_title or "").lower()
+            hits = sum(text.count(t) for t in terms) + 3 * sum(clause_text.count(t) for t in terms)
+            if hits:
+                scored.append((hits, c))
+        scored.sort(key=lambda item: item[0], reverse=True)
+        results = [_chunk_dict(c, s) for s, c in scored[:fetch_limit]]
+
+    if clause_code:
+        return results[:limit]
+    return _diversify_by_clause(results, limit)[:limit]
 
 
 def _diversify_by_clause(results: list[dict], limit: int) -> list[dict]:
@@ -242,7 +321,7 @@ def _vector_search_pgvector(
     query_vec = _to_vector_literal(embeddings.embed_query(query))
     clause = (clause_code or "").strip().lstrip("§") or None
 
-    conditions = []
+    conditions = ["embedding IS NOT NULL"]
     params: dict = {"qvec": query_vec, "limit": limit}
     if standard_code:
         conditions.append("standard_code = :std")
@@ -299,7 +378,11 @@ def _vector_search_python(
 
     query_vec = embeddings.embed_query(query)
     scored = sorted(
-        ((embeddings.cosine_similarity(query_vec, _to_list(c.embedding)), c) for c in chunks),
+        (
+            (embeddings.cosine_similarity(query_vec, _to_list(c.embedding)), c)
+            for c in chunks
+            if c.embedding is not None
+        ),
         key=lambda item: item[0],
         reverse=True,
     )
@@ -385,14 +468,42 @@ def answer_question(
     clause_code: Optional[str] = None,
     top_k: int = 6,
 ) -> dict:
-    """RAG: retrieve top chunks, then answer with a chat model grounded in them."""
-    chunks = vector_search(db, query, standard_code=standard_code, clause_code=clause_code, limit=top_k)
+    """Answer a question grounded in ingested standard chunks.
+
+    Retrieval uses vector search when an embeddings provider is configured,
+    keyword/full-text search otherwise. When no chat model is available the
+    answer degrades to the top matching excerpts with citations.
+    """
+    if embeddings.embeddings_configured():
+        try:
+            chunks = vector_search(
+                db, query, standard_code=standard_code, clause_code=clause_code, limit=top_k
+            )
+        except Exception:
+            chunks = keyword_search(
+                db, query, standard_code=standard_code, clause_code=clause_code, limit=top_k
+            )
+    else:
+        chunks = keyword_search(
+            db, query, standard_code=standard_code, clause_code=clause_code, limit=top_k
+        )
     if not chunks:
         return {
             "answer": "No relevant excerpts were found in the ingested standards for this question.",
             "sources": [],
-            "model": settings.chat_model,
+            "model": "none",
         }
+
+    sources = [
+        {
+            "standard_code": c.get("standard_code"),
+            "clause_code": c.get("clause_code"),
+            "title": c.get("title") or "",
+            "page": c.get("page"),
+            "score": c.get("score", 0),
+        }
+        for c in chunks
+    ]
 
     context = "\n\n".join(
         f"[Excerpt {i + 1} — {c.get('standard_code') or ''} §{c['clause_code']} {c['title']} (page {c['page']})]\n{c['excerpt']}"
@@ -415,18 +526,19 @@ def answer_question(
             "content": f"Standard excerpts:\n\n{context}\n\nQuestion: {query}",
         },
     ]
-    answer = embeddings.chat_completion(messages)
+    try:
+        answer = embeddings.chat_completion(messages)
+        model = settings.chat_model
+    except Exception:
+        # No chat model configured/reachable — return the excerpts themselves.
+        answer = (
+            "No AI model is configured, so here are the most relevant excerpts "
+            "from the ingested standards:\n\n"
+            + context
+        )
+        model = "extractive"
     return {
         "answer": answer,
-        "sources": [
-            {
-                "standard_code": c.get("standard_code"),
-                "clause_code": c.get("clause_code"),
-                "title": c.get("title") or "",
-                "page": c.get("page"),
-                "score": c.get("score", 0),
-            }
-            for c in chunks
-        ],
-        "model": settings.chat_model,
+        "sources": sources,
+        "model": model,
     }

@@ -641,7 +641,9 @@ class KnowledgeChunk(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     # pgvector VECTOR on Postgres; SQLite accepts the type name and stores the
     # '[...]' text representation, which still round-trips through the type.
-    embedding: Mapped[list] = mapped_column(Vector(settings.embedding_dimensions), nullable=False)
+    # NULL when the standard was ingested without an embeddings provider —
+    # those chunks are still usable via keyword/full-text search.
+    embedding: Mapped[Optional[list]] = mapped_column(Vector(settings.embedding_dimensions), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 

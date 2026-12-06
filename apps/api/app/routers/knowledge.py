@@ -13,7 +13,13 @@ from app import embeddings
 from app.config import settings
 from app.database import get_db
 from app.knowledge_base import KnowledgeBase
-from app.knowledge_store import answer_question, ingest_pdf, validate_clause, vector_search
+from app.knowledge_store import (
+    answer_question,
+    ingest_pdf,
+    keyword_search,
+    validate_clause,
+    vector_search,
+)
 from app.models import KnowledgeDocument
 from app.schemas import (
     KnowledgeAskIn,
@@ -59,9 +65,13 @@ async def upload_standard(
     title: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    """Upload a standard's master PDF and ingest it into the vector store."""
-    if not embeddings.embeddings_configured():
-        raise HTTPException(503, "EMBEDDING_API_KEY is not configured on the API")
+    """Upload a standard's master PDF and ingest it into the knowledge store.
+
+    Embeddings are optional: without an embeddings provider the chunks are
+    stored with NULL vectors and remain searchable via keyword/full-text
+    search (semantic search activates automatically once a key is added and
+    the standard is re-ingested).
+    """
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Only PDF files are supported")
 
@@ -93,16 +103,26 @@ def search_knowledge(
     standard: Optional[str] = None,
     db: Session = Depends(get_db),
 ):
-    """Semantic search over ingested standard documents. Falls back to the
-    legacy keyword search against the bundled ISO 37001 PDF when embeddings
-    are not configured or nothing has been ingested yet."""
+    """Search ingested standard chunks — semantic (vector) when an embeddings
+    provider is configured, keyword/full-text otherwise — then the legacy
+    keyword search against the bundled standard PDF as a last resort."""
+    results: list = []
     if embeddings.embeddings_configured():
         try:
-            results = vector_search(db, query, standard_code=standard, clause_code=clause, limit=limit)
-            if results:
-                return results
+            results = vector_search(
+                db, query, standard_code=standard, clause_code=clause, limit=limit
+            )
         except Exception:
-            pass  # fall through to keyword search
+            results = []
+    if not results:
+        try:
+            results = keyword_search(
+                db, query, standard_code=standard, clause_code=clause, limit=limit
+            )
+        except Exception:
+            results = []
+    if results:
+        return results
     try:
         kb = _kb_for_standard(db, standard or DEFAULT_STANDARD)
         return kb.search(query, clause, limit)
@@ -112,9 +132,11 @@ def search_knowledge(
 
 @router.post("/ask", response_model=KnowledgeAskOut)
 def ask_knowledge(payload: KnowledgeAskIn, db: Session = Depends(get_db)):
-    """RAG: answer a question grounded in the ingested standard excerpts."""
-    if not embeddings.embeddings_configured():
-        raise HTTPException(503, "EMBEDDING_API_KEY is not configured on the API")
+    """Answer a question grounded in the ingested standard excerpts.
+
+    Works without any model: keyword retrieval plus extractive excerpts.
+    With an embeddings + chat provider configured it becomes full RAG.
+    """
     try:
         return answer_question(
             db,
