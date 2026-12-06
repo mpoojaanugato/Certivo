@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Review = { id: string; title: string; scheduled_on: string | null; status: string; year: number };
 
 export default function ReviewPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const [year, setYear] = useState(2026);
   const { data, reload } = useList<Review>(`/v1/reviews?year=${year}`);
   const [open, setOpen] = useState(false);
@@ -17,7 +20,7 @@ export default function ReviewPage() {
     <div>
       <PageHeader
         title="Management Review"
-        subtitle="Schedule reviews, record minutes, and track action items (ISO 37001 §9.3)."
+        subtitle={`Schedule reviews, record minutes, and track action items (${standard} §9.3).`}
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ New Review</PrimaryButton>}
       />
       <div className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">📄 DOCUMENT #: UC-DC-014</div>
@@ -68,7 +71,7 @@ export default function ReviewPage() {
           }}
         >
           <Field label="Title">
-            <input name="title" required className={inputClass} defaultValue="Governing body ABMS review" />
+            <input name="title" required className={inputClass} defaultValue={qms ? "Top management QMS review" : "Governing body ABMS review"} />
           </Field>
           <Field label="Scheduled on">
             <input name="scheduled_on" type="date" className={inputClass} />

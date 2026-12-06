@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, StatusBadge, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Ncr = {
@@ -17,6 +18,8 @@ type Ncr = {
 };
 
 export default function NcrPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload, error } = useList<Ncr>("/ncrs");
   const [open, setOpen] = useState(false);
   const openCount = data.filter((n) => n.status === "open").length;
@@ -25,7 +28,11 @@ export default function NcrPage() {
     <div>
       <PageHeader
         title="NCR Management"
-        subtitle="Nonconformities, speak-up concerns, and corrective action (ISO 37001:2025 §10.2, §8.9, §8.10)."
+        subtitle={
+          qms
+            ? `Control of nonconforming outputs and corrective action (${standard} §8.7, §10.2).`
+            : "Nonconformities, speak-up concerns, and corrective action (ISO 37001:2025 §10.2, §8.9, §8.10)."
+        }
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ New NCR</PrimaryButton>}
       />
       <div className="mb-6 grid grid-cols-3 gap-3">
@@ -34,7 +41,7 @@ export default function NcrPage() {
         <Stat label="Closed" value={data.filter((n) => n.status === "closed").length} />
       </div>
       {data.length === 0 ? (
-        <EmptyState icon="⚠" label="No NCRs yet. Create one to start the improvement cycle." />
+        <EmptyState icon="⚠" label={qms ? "No nonconformities yet. Create one to start the improvement cycle." : "No NCRs yet. Create one to start the improvement cycle."} />
       ) : (
         <div className="overflow-hidden rounded-xl border bg-white">
           <table className="w-full text-left text-sm">
@@ -68,6 +75,7 @@ export default function NcrPage() {
 
       <Modal open={open} title="Create New NCR" onClose={() => setOpen(false)}>
         <NcrForm
+          qms={qms}
           onCancel={() => setOpen(false)}
           onSave={async (body) => {
             await api("/ncrs", { method: "POST", body: JSON.stringify(body) });
@@ -89,7 +97,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   );
 }
 
-function NcrForm({ onSave, onCancel }: { onSave: (b: object) => void; onCancel: () => void }) {
+function NcrForm({ onSave, onCancel, qms }: { onSave: (b: object) => void; onCancel: () => void; qms: boolean }) {
   const [form, setForm] = useState({
     ncr_type: "internal",
     issued_to: "",
@@ -112,9 +120,9 @@ function NcrForm({ onSave, onCancel }: { onSave: (b: object) => void; onCancel: 
       <div className="grid grid-cols-2 gap-3">
         <Field label="NCR Type">
           <select className={inputClass} value={form.ncr_type} onChange={(e) => set("ncr_type", e.target.value)}>
-            <option value="internal">Internal</option>
-            <option value="supplier">Supplier / business associate</option>
-            <option value="investigation">Bribery investigation</option>
+            <option value="internal">{qms ? "Internal nonconformity" : "Internal"}</option>
+            <option value="supplier">{qms ? "External provider" : "Supplier / business associate"}</option>
+            <option value="investigation">{qms ? "Investigation / complaint" : "Bribery investigation"}</option>
           </select>
         </Field>
         <Field label="Issued To">

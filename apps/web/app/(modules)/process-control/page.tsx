@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Proc = {
@@ -16,14 +17,20 @@ type Proc = {
 };
 
 export default function ProcessPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload } = useList<Proc>("/v1/processes");
   const [open, setOpen] = useState(false);
 
   return (
     <div>
       <PageHeader
-        title="Process Control"
-        subtitle="Define ABMS operational processes and controls (ISO 37001 §4.4, §8.1)."
+        title={qms ? "Operational Planning" : "Process Control"}
+        subtitle={
+          qms
+            ? `Plan and control operational processes (${standard} §4.4, §8.1).`
+            : "Define ABMS operational processes and controls (ISO 37001 §4.4, §8.1)."
+        }
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ New Process</PrimaryButton>}
       />
       {data.length === 0 ? (
@@ -71,14 +78,14 @@ export default function ProcessPage() {
         >
           <div className="col-span-2">
             <Field label="Process Name *">
-              <input name="name" required className={inputClass} placeholder="e.g. Due Diligence" />
+              <input name="name" required className={inputClass} placeholder={qms ? "e.g. Order fulfilment" : "e.g. Due Diligence"} />
             </Field>
           </div>
           <Field label="Document Number">
             <input name="document_number" className={inputClass} placeholder="e.g. ABP-001" />
           </Field>
-          <Field label="ISO 37001 Ref. Clause">
-            <input name="iso_clause" className={inputClass} defaultValue="8.2" />
+          <Field label={`${standard.split(":")[0]} Ref. Clause`}>
+            <input name="iso_clause" className={inputClass} defaultValue={qms ? "8.1" : "8.2"} />
           </Field>
           <Field label="Process Owner">
             <input name="owner" className={inputClass} placeholder="Job title or name" />

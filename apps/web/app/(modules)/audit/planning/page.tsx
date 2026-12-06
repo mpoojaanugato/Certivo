@@ -61,6 +61,19 @@ const defaultForm: AuditForm = {
   status: "in progress",
 };
 
+const QMS_DEFAULT_OVERRIDES: Partial<AuditForm> = {
+  standard: "ISO 9001:2026",
+  objective: "Evaluate conformity and effectiveness of the QMS.",
+  criteria: "ISO 9001:2026 + organization's QMS documentation",
+  scope_statement: "Quality management activities associated with customer requirements, design and development, production, delivery and after-sales service.",
+  activities: ["Customer requirements", "Design & development", "Production & service provision", "Delivery", "After-sales service"],
+  processes: ["Leadership", "Planning", "Operations", "Customer Requirements", "Design & Development", "Production", "Delivery", "Internal Audit"],
+};
+
+function defaultFormFor(standard: string): AuditForm {
+  return standard.startsWith("ISO 9001") ? { ...defaultForm, ...QMS_DEFAULT_OVERRIDES } : { ...defaultForm };
+}
+
 type AuditPlan = {
   id: string;
   audit_number: string;
@@ -91,7 +104,7 @@ export default function AuditPlanningPage() {
   const { standard: activeStandard } = useStandard();
   const [items, setItems] = useState<AuditPlan[]>([]);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(() => ({ ...defaultForm, standard: activeStandard }));
+  const [form, setForm] = useState(() => ({ ...defaultFormFor(activeStandard), standard: activeStandard }));
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -129,7 +142,7 @@ export default function AuditPlanningPage() {
       });
       setOpen(false);
       setEditingId(null);
-      setForm({ ...defaultForm, standard: activeStandard });
+      setForm({ ...defaultFormFor(activeStandard), standard: activeStandard });
       await load();
     } finally {
       setLoading(false);
@@ -182,7 +195,7 @@ export default function AuditPlanningPage() {
         title="Audit Planning"
         subtitle="Create and prepare audits before the fieldwork starts."
         actions={
-          <PrimaryButton color="blue" onClick={() => { setEditingId(null); setForm({ ...defaultForm, standard: activeStandard }); setOpen(true); }}>
+          <PrimaryButton color="blue" onClick={() => { setEditingId(null); setForm({ ...defaultFormFor(activeStandard), standard: activeStandard }); setOpen(true); }}>
             + New Audit
           </PrimaryButton>
         }

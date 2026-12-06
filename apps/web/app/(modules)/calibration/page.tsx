@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Row = {
@@ -19,6 +20,8 @@ type Row = {
 };
 
 export default function CalibrationPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload } = useList<Row>("/v1/instruments");
   const [open, setOpen] = useState(false);
   const overdue = data.filter((d) => d.status === "overdue").length;
@@ -26,7 +29,7 @@ export default function CalibrationPage() {
     <div>
       <PageHeader
         title="Calibration Control"
-        subtitle="Instrument register, calibration tracking and certificate management"
+        subtitle={qms ? `Instrument register, calibration tracking and certificate management (${standard} §7.1.5)` : "Instrument register, calibration tracking and certificate management"}
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ Add Instrument</PrimaryButton>}
       />
       <div className="mb-5 grid grid-cols-4 gap-3">

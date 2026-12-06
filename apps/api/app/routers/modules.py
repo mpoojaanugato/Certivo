@@ -1021,28 +1021,52 @@ def set_cell(process_id: str, payload: dict, db: Session = Depends(get_db)):
 
 
 @simple.post("/v1/policies/auto-generate", response_model=list[PolicyOut])
-def auto_generate_policies(db: Session = Depends(get_db)):
+def auto_generate_policies(payload: Optional[dict] = None, db: Session = Depends(get_db)):
     org = get_org(db)
-    templates = [
-        (
-            "Anti-Bribery Policy",
-            "5.2",
-            "Uno Corp prohibits bribery in any form, requires compliance with applicable anti-bribery laws, "
-            "and encourages raising concerns in good faith without fear of reprisal.",
-        ),
-        (
-            "Gifts and Hospitality Policy",
-            "8.7",
-            "Gifts, hospitality, donations and similar benefits shall be recorded, reviewed against defined limits, "
-            "and declined where they could reasonably be perceived as a bribe.",
-        ),
-        (
-            "Speak-Up / Raising Concerns Policy",
-            "8.9",
-            "Personnel and business associates may report suspected bribery confidentially. "
-            "Retaliation against good-faith reports is prohibited.",
-        ),
-    ]
+    standard = (payload or {}).get("standard") or "ISO 37001:2025"
+    if standard.startswith("ISO 9001"):
+        templates = [
+            (
+                "Quality Policy",
+                "5.2",
+                f"{org.name} is committed to meeting customer and applicable statutory and regulatory requirements, "
+                "continually improving the effectiveness of its quality management system, and preventing nonconformity "
+                "of products and services.",
+            ),
+            (
+                "Product & Service Conformity Policy",
+                "8.6",
+                "Products and services shall only be released after verification that acceptance criteria have been met. "
+                "Nonconforming outputs shall be identified, segregated and dispositioned per the nonconforming output procedure.",
+            ),
+            (
+                "Customer Requirements Management Policy",
+                "8.2",
+                "Customer requirements shall be determined, reviewed and confirmed before commitment, and changes to "
+                "requirements shall be communicated to relevant functions and controlled documented information.",
+            ),
+        ]
+    else:
+        templates = [
+            (
+                "Anti-Bribery Policy",
+                "5.2",
+                "Uno Corp prohibits bribery in any form, requires compliance with applicable anti-bribery laws, "
+                "and encourages raising concerns in good faith without fear of reprisal.",
+            ),
+            (
+                "Gifts and Hospitality Policy",
+                "8.7",
+                "Gifts, hospitality, donations and similar benefits shall be recorded, reviewed against defined limits, "
+                "and declined where they could reasonably be perceived as a bribe.",
+            ),
+            (
+                "Speak-Up / Raising Concerns Policy",
+                "8.9",
+                "Personnel and business associates may report suspected bribery confidentially. "
+                "Retaliation against good-faith reports is prohibited.",
+            ),
+        ]
     created = []
     for title, clause, body in templates:
         exists = db.query(Policy).filter(Policy.org_id == org.id, Policy.title == title).first()

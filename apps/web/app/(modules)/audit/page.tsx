@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Proc = {
@@ -19,6 +20,7 @@ const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "
 const CYCLE = ["planned", "due", "overdue", "completed", "rescheduled"] as const;
 
 export default function AuditPage() {
+  const { standard } = useStandard();
   const [year, setYear] = useState(2026);
   const { data, reload } = useList<Proc>(`/v1/audit-processes?year=${year}`);
   const [name, setName] = useState("");
@@ -26,7 +28,7 @@ export default function AuditPage() {
 
   return (
     <div>
-      <PageHeader title="Audit Management" subtitle="Audit matrix, report repository, and fillable templates (ISO 37001 §9.2)." />
+      <PageHeader title="Audit Management" subtitle={`Audit matrix, report repository, and fillable templates (${standard} §9.2).`} />
       <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1 text-sm">
         <button className={`rounded-md px-3 py-1.5 ${tab === "matrix" ? "bg-white font-medium shadow-sm" : "text-slate-500"}`} onClick={() => setTab("matrix")}>
           Audit Matrix

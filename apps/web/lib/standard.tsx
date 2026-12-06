@@ -50,3 +50,30 @@ export function useStandard(): StandardContextValue {
   if (!ctx) throw new Error("useStandard must be used within StandardProvider");
   return ctx;
 }
+
+/** Standard-aware UI terms for shared module pages. */
+export function useSystemTerms() {
+  const { standard, profile } = useStandard();
+  const isQms = standard.startsWith("ISO 9001");
+  return {
+    standard,
+    isQms,
+    /** Short acronym for the management system, e.g. "ABMS" / "QMS". */
+    acronym: isQms ? "QMS" : "ABMS",
+    /** Label for the system-relevance field ("ABMS relevance" / "System relevance"). */
+    relevanceLabel: isQms ? "System relevance" : "ABMS relevance",
+    /** Default policy title for auto-generation / new-policy forms. */
+    defaultPolicyTitle: isQms ? "Quality Policy" : "Anti-Bribery Policy",
+    /** Heading for the improvement-opportunities board. */
+    opportunitiesTitle: isQms ? "Improvement Opportunities" : "ABMS Improvement Opportunities",
+    /** Subtitle for the Context, Leadership & Planning page. */
+    planningSubtitle: isQms
+      ? "Manage policy, objectives, interested parties, risks and opportunities."
+      : "Manage policy, objectives, interested parties, bribery risks, and improvement opportunities.",
+    /** Placeholder for new-objective forms. */
+    objectivePlaceholder: isQms
+      ? "Improve customer satisfaction score"
+      : "Increase anti-bribery training completion",
+    profile,
+  };
+}

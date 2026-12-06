@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, StatusBadge, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Doc = {
@@ -30,6 +31,8 @@ function fmt(d: string | null) {
 }
 
 export default function DocumentControlPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const [tab, setTab] = useState<"procedures" | "documents">("documents");
   const [q, setQ] = useState("");
   const docs = useList<Doc>(`/documents${q ? `?q=${encodeURIComponent(q)}` : ""}`);
@@ -43,7 +46,7 @@ export default function DocumentControlPage() {
     <div>
       <PageHeader
         title="Document Control"
-        subtitle="Manage all controlled procedures and documents with full revision tracking (ISO 37001:2025 §7.5)."
+        subtitle={`Manage all controlled procedures and documents with full revision tracking (${standard} §7.5).`}
       />
 
       <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1">
@@ -93,7 +96,10 @@ export default function DocumentControlPage() {
             Default numbering: <span className="font-medium text-slate-700">UC-DC-NNN</span>{" "}
             <button className="text-blue-600">Change</button>
             <span className="mx-2">·</span>
-            Reserved: <span className="font-medium">001 Anti-Bribery Policy · 002 Objectives · 003 ABMS Manual</span>
+            Reserved:{" "}
+            <span className="font-medium">
+              {qms ? "001 Quality Policy · 002 Objectives · 003 QMS Manual" : "001 Anti-Bribery Policy · 002 Objectives · 003 ABMS Manual"}
+            </span>
           </p>
           {filtered.length === 0 ? (
             <EmptyState label="No documents found." />

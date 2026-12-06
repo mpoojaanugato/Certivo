@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Supplier = {
@@ -15,6 +16,8 @@ type Supplier = {
 };
 
 export default function SuppliersPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload } = useList<Supplier>("/v1/suppliers");
   const [tab, setTab] = useState<"list" | "perf">("list");
   const [open, setOpen] = useState(false);
@@ -23,20 +26,27 @@ export default function SuppliersPage() {
 
   return (
     <div>
-      <PageHeader title="Supplier Management" subtitle="Manage approved business associates and track due diligence (ISO 37001 §8.2, §8.5, §8.6)." />
+      <PageHeader
+        title={qms ? "External Providers" : "Supplier Management"}
+        subtitle={
+          qms
+            ? "Control of externally provided processes, products and services (ISO 9001 §8.4)."
+            : "Manage approved business associates and track due diligence (ISO 37001 §8.2, §8.5, §8.6)."
+        }
+      />
       <div className="mb-4 inline-flex rounded-lg bg-slate-100 p-1 text-sm">
         <button className={`rounded-md px-3 py-1.5 ${tab === "list" ? "bg-white font-medium shadow-sm ring-1 ring-blue-200" : "text-slate-500"}`} onClick={() => setTab("list")}>
-          Approved Suppliers List
+          {qms ? "Approved Providers List" : "Approved Suppliers List"}
         </button>
         <button className={`rounded-md px-3 py-1.5 ${tab === "perf" ? "bg-white font-medium shadow-sm" : "text-slate-500"}`} onClick={() => setTab("perf")}>
-          Supplier Performance Summary
+          {qms ? "Approved Provider Performance" : "Supplier Performance Summary"}
         </button>
       </div>
       <div className="mb-3 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-600">📄 DOCUMENT #: UC-DC-008</div>
       {tab === "list" ? (
         <>
           <div className="mb-3 flex flex-wrap gap-2">
-            <input className={`${inputClass} max-w-xs`} placeholder="Search suppliers..." value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className={`${inputClass} max-w-xs`} placeholder={qms ? "Search providers..." : "Search suppliers..."} value={q} onChange={(e) => setQ(e.target.value)} />
             <GhostButton
               onClick={async () => {
                 await api("/v1/suppliers", {
@@ -52,20 +62,20 @@ export default function SuppliersPage() {
                 reload();
               }}
             >
-              📄 AI Import Supplier List
+              {qms ? "📄 AI Import Provider List" : "📄 AI Import Supplier List"}
             </GhostButton>
             <PrimaryButton color="blue" onClick={() => setOpen(true)}>
-              + Add Supplier
+              {qms ? "+ Add Provider" : "+ Add Supplier"}
             </PrimaryButton>
           </div>
           {rows.length === 0 ? (
-            <EmptyState icon="🚚" label="No suppliers found." />
+            <EmptyState icon="🚚" label={qms ? "No external providers found." : "No suppliers found."} />
           ) : (
             <div className="overflow-hidden rounded-xl border bg-white">
               <table className="w-full text-left text-sm">
                 <thead className="bg-navy-800 text-white">
                   <tr>
-                    {["Name", "Category", "Risk", "Due diligence", "ABMS commitment"].map((h) => (
+                    {["Name", "Category", "Risk", "Due diligence", qms ? "System commitment" : "ABMS commitment"].map((h) => (
                       <th key={h} className="px-4 py-3">
                         {h}
                       </th>
@@ -90,7 +100,7 @@ export default function SuppliersPage() {
       ) : (
         <EmptyState label="Performance scoring will roll up from audits and NCRs." />
       )}
-      <Modal open={open} title="Add Supplier" onClose={() => setOpen(false)}>
+      <Modal open={open} title={qms ? "Add External Provider" : "Add Supplier"} onClose={() => setOpen(false)}>
         <form
           className="space-y-3"
           onSubmit={async (e) => {
@@ -112,9 +122,9 @@ export default function SuppliersPage() {
             <input name="name" required className={inputClass} />
           </Field>
           <Field label="Category">
-            <input name="category" className={inputClass} placeholder="agent / vendor / JV" />
+            <input name="category" className={inputClass} placeholder={qms ? "service / material / outsourced process" : "agent / vendor / JV"} />
           </Field>
-          <Field label="Bribery risk">
+          <Field label={qms ? "Risk level" : "Bribery risk"}>
             <select name="risk" className={inputClass}>
               <option>low</option>
               <option>medium</option>

@@ -3,18 +3,25 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Item = { id: string; source: string | null; summary: string | null; score: number | null };
 
 export default function CustomerPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload } = useList<Item>("/v1/feedback");
   const [open, setOpen] = useState(false);
   return (
     <div>
       <PageHeader
         title="Customer Satisfaction"
-        subtitle="Stakeholder feedback register — extensible module for ISO 37001 monitoring (§9.1)."
+        subtitle={
+          qms
+            ? `Customer satisfaction monitoring and feedback analysis (${standard} §9.1.2).`
+            : "Stakeholder feedback register — extensible module for ISO 37001 monitoring (§9.1)."
+        }
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ Add Feedback</PrimaryButton>}
       />
       {data.length === 0 ? (

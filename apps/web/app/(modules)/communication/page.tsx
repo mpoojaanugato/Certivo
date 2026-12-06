@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
+import { useStandard } from "@/lib/standard";
 
 const defaultChannels = [
   { id: "1", name: "Anti-bribery induction", audience: "All employees", channel: "In-person briefing", owner: "HR" },
@@ -10,9 +11,18 @@ const defaultChannels = [
   { id: "4", name: "Management briefing pack", audience: "Leadership", channel: "Monthly review", owner: "ABMS Lead" },
 ];
 
+const QMS_DEFAULT_CHANNELS = [
+  { id: "1", name: "Quality awareness induction", audience: "All employees", channel: "In-person briefing", owner: "HR" },
+  { id: "2", name: "Supplier quality requirements", audience: "External providers", channel: "Email + portal", owner: "Procurement" },
+  { id: "3", name: "Customer feedback channel", audience: "All customers", channel: "Website / surveys", owner: "Quality" },
+  { id: "4", name: "Management review briefing", audience: "Leadership", channel: "Monthly review", owner: "QMS Lead" },
+];
+
 export default function CommunicationPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState(defaultChannels);
+  const [items, setItems] = useState(qms ? QMS_DEFAULT_CHANNELS : defaultChannels);
   const [form, setForm] = useState({ name: "", audience: "", channel: "", owner: "" });
 
   const total = useMemo(() => items.length, [items]);
@@ -31,7 +41,11 @@ export default function CommunicationPage() {
     <div>
       <PageHeader
         title="Communication & Awareness"
-        subtitle="Drive anti-bribery awareness, stakeholder messaging, and policy communication across the organization (ISO 37001:2025 §7.3, §7.4)."
+        subtitle={
+          qms
+            ? `Internal and external communication of the quality management system (${standard} §7.4).`
+            : "Drive anti-bribery awareness, stakeholder messaging, and policy communication across the organization (ISO 37001:2025 §7.3, §7.4)."
+        }
         actions={
           <PrimaryButton color="blue" onClick={() => setOpen(true)}>
             + New Communication
@@ -80,7 +94,7 @@ export default function CommunicationPage() {
               className={inputClass}
               value={form.name}
               onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
-              placeholder="Anti-bribery onboarding briefing"
+              placeholder={qms ? "Quality onboarding briefing" : "Anti-bribery onboarding briefing"}
             />
           </Field>
           <Field label="Audience">

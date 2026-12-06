@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { EmptyState, Field, GhostButton, Modal, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 type Person = {
@@ -15,13 +16,19 @@ type Person = {
 };
 
 export default function HrPage() {
+  const { standard } = useStandard();
+  const qms = standard.startsWith("ISO 9001");
   const { data, reload } = useList<Person>("/v1/personnel");
   const [open, setOpen] = useState(false);
   return (
     <div>
       <PageHeader
         title="HR Management"
-        subtitle="Competence, employment screening, awareness and anti-bribery training (ISO 37001 §7.2–7.3)."
+        subtitle={
+          qms
+            ? `Competence, awareness and organizational knowledge (${standard} §7.2–7.3).`
+            : "Competence, employment screening, awareness and anti-bribery training (ISO 37001 §7.2–7.3)."
+        }
         actions={<PrimaryButton color="blue" onClick={() => setOpen(true)}>+ Add Person</PrimaryButton>}
       />
       {data.length === 0 ? (
