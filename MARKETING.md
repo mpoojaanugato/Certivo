@@ -70,28 +70,6 @@ actually ask for.
 Organizations, roles (owner/admin/member), per-tenant data isolation, hosted on
 Vercel + Supabase — zero infrastructure for the customer.
 
-## Suggested screenshots
-
-Capture these from the live app (log in, select an org, browse):
-
-| # | Screen | Route | Why it sells |
-|---|--------|-------|--------------|
-| 1 | Dashboard | `/dashboard` | First impression — compliance overview at a glance |
-| 2 | Sidebar/module map | any page | Shows the "entire standard in one system" story |
-| 3 | Knowledge base search | `/knowledge-base` | AI Q&A with clause citations — the wow feature |
-| 4 | Clause validation | `/knowledge-base` (validate tab) | Paste text → compliance verdict |
-| 5 | Policies list + auto-generate | `/policy` | "Generate policies from the standard" button |
-| 6 | Document control | `/document-control` | Controlled register, revisions, clause links |
-| 7 | Audit planning/checklist | `/audit/planning`, `/audit/checklist` | Full audit workflow depth |
-| 8 | Audit report | `/audit/report/[id]` | Readiness score + DOCX export — certification-ready output |
-| 9 | Suppliers | `/suppliers` | Third-party due diligence |
-| 10 | Login/org switcher | `/login` | Clean SaaS feel, multi-org support |
-
-**Tips for good captures:** use a populated org (run auto-generate policies +
-ingest the knowledge base first), hide the "Trial" badge area if needed, capture
-at 1440px+ width, and annotate the knowledge-base citation with a red arrow or
-circle in your design tool.
-
 ## Objection handlers
 
 - **"We already have a consultant."** → The consultant builds it once; Certivo keeps
