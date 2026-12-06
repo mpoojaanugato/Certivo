@@ -8,6 +8,7 @@ or any compatible gateway. Configured via ``EMBEDDING_*`` env vars.
 from __future__ import annotations
 
 import math
+import time
 from typing import Optional
 
 import httpx
@@ -27,19 +28,31 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     # Batch in groups of 96 to stay within common provider limits.
     for i in range(0, len(texts), 96):
         batch = texts[i : i + 96]
-        resp = httpx.post(
-            f"{settings.embedding_base_url.rstrip('/')}/embeddings",
-            headers={"Authorization": f"Bearer {settings.embedding_api_key}"},
-            json={
-                "model": settings.embedding_model,
-                "input": batch,
-                "dimensions": settings.embedding_dimensions,
-            },
-            timeout=60.0,
-        )
+        # Retry on 429/5xx with exponential backoff — free-tier embedding
+        # quotas are per-minute, so waiting is usually enough.
+        resp = None
+        for attempt in range(6):
+            resp = httpx.post(
+                f"{settings.embedding_base_url.rstrip('/')}/embeddings",
+                headers={"Authorization": f"Bearer {settings.embedding_api_key}"},
+                json={
+                    "model": settings.embedding_model,
+                    "input": batch,
+                    "dimensions": settings.embedding_dimensions,
+                },
+                timeout=60.0,
+            )
+            if resp.status_code not in (429, 500, 502, 503, 504):
+                break
+            retry_after = resp.headers.get("retry-after")
+            delay = float(retry_after) if retry_after else min(5 * 2**attempt, 60)
+            time.sleep(delay)
         resp.raise_for_status()
         data = resp.json()["data"]
-        data.sort(key=lambda item: item["index"])
+        # OpenAI returns an explicit "index" per item; Gemini's compatible
+        # endpoint omits it and relies on response order instead.
+        if all("index" in item for item in data):
+            data.sort(key=lambda item: item["index"])
         vectors.extend(item["embedding"] for item in data)
     return vectors
 

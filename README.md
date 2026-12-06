@@ -143,7 +143,7 @@ EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
 EMBEDDING_API_KEY=<gemini-key>
 EMBEDDING_MODEL=gemini-embedding-001
 EMBEDDING_DIMENSIONS=768
-CHAT_MODEL=gemini-2.0-flash-lite
+CHAT_MODEL=gemini-3.5-flash-lite
 ```
 
 `RUN_STARTUP_MIGRATIONS` is **not required** — it now auto-disables on Vercel (`VERCEL` env is set automatically). Set it only to override. `SUPABASE_JWT_SECRET` is only needed for legacy HS256 projects; ES256 projects verify via JWKS.
