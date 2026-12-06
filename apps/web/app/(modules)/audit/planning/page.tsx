@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState, Field, Modal, PageHeader, PrimaryButton, GhostButton, inputClass } from "@/components/ui";
 import { api } from "@/lib/api";
+import { useStandard } from "@/lib/standard";
 
 const STATUS_OPTIONS = ["draft", "planned", "ready for audit", "in progress", "completed", "report draft", "report issued", "closed", "cancelled"];
 const ASSESSMENT_OPTIONS = ["not assessed", "conforming", "nonconforming", "observation", "ofi", "n/a"];
@@ -87,9 +88,10 @@ type AuditPlan = {
 };
 
 export default function AuditPlanningPage() {
+  const { standard: activeStandard } = useStandard();
   const [items, setItems] = useState<AuditPlan[]>([]);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(defaultForm);
+  const [form, setForm] = useState(() => ({ ...defaultForm, standard: activeStandard }));
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -127,7 +129,7 @@ export default function AuditPlanningPage() {
       });
       setOpen(false);
       setEditingId(null);
-      setForm(defaultForm);
+      setForm({ ...defaultForm, standard: activeStandard });
       await load();
     } finally {
       setLoading(false);
@@ -140,7 +142,7 @@ export default function AuditPlanningPage() {
       ...defaultForm,
       audit_number: item.audit_number || defaultForm.audit_number,
       organization: item.organization || "",
-      standard: item.standard || defaultForm.standard,
+      standard: item.standard || activeStandard,
       audit_type: item.audit_type || defaultForm.audit_type,
       objective: item.objective || "",
       criteria: item.criteria || "",
@@ -180,7 +182,7 @@ export default function AuditPlanningPage() {
         title="Audit Planning"
         subtitle="Create and prepare audits before the fieldwork starts."
         actions={
-          <PrimaryButton color="blue" onClick={() => { setEditingId(null); setForm(defaultForm); setOpen(true); }}>
+          <PrimaryButton color="blue" onClick={() => { setEditingId(null); setForm({ ...defaultForm, standard: activeStandard }); setOpen(true); }}>
             + New Audit
           </PrimaryButton>
         }

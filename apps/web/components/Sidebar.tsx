@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { MODULES } from "@/lib/catalog";
+import { STANDARDS, type ModuleDef } from "@/lib/catalog";
 import { useOrg } from "@/lib/org";
+import { useStandard } from "@/lib/standard";
 
 const ICONS: Record<string, string> = {
   dashboard: "▦",
@@ -18,22 +19,17 @@ const ICONS: Record<string, string> = {
 export function Sidebar() {
   const pathname = usePathname();
   const { currentOrg } = useOrg();
-  const sections = ["ABMS", "Context, Leadership & Planning", "ABMS Controls", "People & Culture", "Reporting & Investigation", "Monitoring & Evaluation", "Audit"] as const;
+  const { standard, profile, setStandard } = useStandard();
+  const modules = profile.modules;
+  const sections = Array.from(new Set(modules.map((m) => m.section)));
 
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    ABMS: true,
-    "Context, Leadership & Planning": true,
-    "ABMS Controls": false,
-    "People & Culture": false,
-    "Reporting & Investigation": false,
-    "Monitoring & Evaluation": false,
-    Audit: false,
-  });
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const isOpen = (section: string) => openGroups[section] ?? sections.indexOf(section) < 3;
 
   const toggleGroup = (title: string) => {
     setOpenGroups((current) => ({
       ...current,
-      [title]: !current[title],
+      [title]: !isOpen(title),
     }));
   };
 
@@ -57,15 +53,29 @@ export function Sidebar() {
             Trial
           </span>
         </div>
+        <label className="mt-3 block">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Standard</span>
+          <select
+            value={standard}
+            onChange={(e) => setStandard(e.target.value)}
+            className="mt-1 w-full rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-xs font-medium text-white outline-none [&>option]:text-slate-900"
+          >
+            {STANDARDS.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
       <div className="grid gap-1 md:block">
         <div className="px-3 py-3">
-          <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">Anti-Bribery Management System</div>
+          <div className="px-2 pb-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400">{profile.systemName}</div>
           <div className="space-y-2">
             {sections.map((section) => {
-              const items = MODULES.filter((item) => item.section === section);
-              const isOpen = openGroups[section] ?? false;
+              const items = modules.filter((item) => item.section === section);
+              const open = isOpen(section);
 
               return (
                 <div key={section} className="overflow-hidden rounded-xl border border-white/8 bg-white/[0.03]">
@@ -73,13 +83,13 @@ export function Sidebar() {
                     type="button"
                     onClick={() => toggleGroup(section)}
                     className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left"
-                    aria-expanded={isOpen}
+                    aria-expanded={open}
                   >
                     <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-slate-400">{section}</span>
-                    <span className="text-xs text-slate-300">{isOpen ? "−" : "+"}</span>
+                    <span className="text-xs text-slate-300">{open ? "−" : "+"}</span>
                   </button>
 
-                  {isOpen && (
+                  {open && (
                     <nav className="grid gap-1 border-t border-white/8 px-2 pb-2 pt-2 sm:grid-cols-2 md:block">
                       {items.map((item) => {
                         const [itemPath, itemQuery] = item.href.split("?");
@@ -96,7 +106,7 @@ export function Sidebar() {
                             }`}
                           >
                             <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white/6 text-center text-xs">
-                              {ICONS[item.id]}
+                              {ICONS[item.id] ?? "•"}
                             </span>
                             <span className="truncate">{item.label}</span>
                           </Link>
@@ -120,7 +130,7 @@ function NavBlock({
   pathname,
 }: {
   title: string;
-  items: typeof MODULES;
+  items: ModuleDef[];
   pathname: string;
 }) {
   return (

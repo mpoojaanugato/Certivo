@@ -12,12 +12,18 @@ import {
   type Standard,
   type Validation,
 } from "@/lib/knowledge";
+import { useStandard } from "@/lib/standard";
 
 export default function KnowledgeBasePage() {
+  const { standard: globalStandard, setStandard: setGlobalStandard } = useStandard();
   const [query, setQuery] = useState("");
   const [clause, setClause] = useState("");
   const [details, setDetails] = useState("");
-  const [standard, setStandard] = useState("");
+  const [standard, setStandardState] = useState("");
+  const setStandard = (value: string) => {
+    setStandardState(value);
+    setGlobalStandard(value || "ISO 37001:2025");
+  };
   const [standards, setStandards] = useState<Standard[]>([]);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [validation, setValidation] = useState<Validation | null>(null);
@@ -29,6 +35,9 @@ export default function KnowledgeBasePage() {
 
   useEffect(() => {
     listStandards().then(setStandards).catch(() => setStandards([]));
+    // Seed the picker from the globally selected standard (sidebar selector).
+    if (globalStandard !== "ISO 37001:2025") setStandardState(globalStandard);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function search() {
@@ -88,12 +97,14 @@ export default function KnowledgeBasePage() {
           value={standard}
           onChange={(e) => setStandard(e.target.value)}
         >
-          <option value="">ISO 37001:2025 (default)</option>
-          {standards.filter((s) => s.standard_code !== "ISO 37001:2025").map((s) => (
-            <option key={s.id} value={s.standard_code}>
-              {s.standard_code} — {s.title} ({s.chunk_count} chunks)
-            </option>
-          ))}
+          <option value="">ISO 37001:2025</option>
+          {standards
+            .filter((s) => s.standard_code !== "ISO 37001:2025")
+            .map((s) => (
+              <option key={s.id} value={s.standard_code}>
+                {s.standard_code} — {s.title} ({s.chunk_count} chunks)
+              </option>
+            ))}
         </select>
         {standards.length > 0 && (
           <span className="text-xs text-slate-400">

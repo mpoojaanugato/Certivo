@@ -9,9 +9,17 @@ export type ModuleDef = {
   id: ModuleId;
   label: string;
   href: string;
-  section: "ABMS" | "Context, Leadership & Planning" | "ABMS Controls" | "People & Culture" | "Reporting & Investigation" | "Monitoring & Evaluation" | "Audit";
+  section: string;
   clauses: string[];
   description: string;
+};
+
+export type StandardDef = {
+  code: string;
+  name: string;
+  /** Full system name shown in navigation, e.g. "Quality Management System". */
+  systemName: string;
+  modules: ModuleDef[];
 };
 
 export const MODULES: ModuleDef[] = [
@@ -92,6 +100,137 @@ export const ISO_37001_2025_CLAUSES = [
   { code: "9.1", title: "Monitoring, measurement, analysis and evaluation" },
   { code: "9.2", title: "Internal audit" },
   { code: "9.3", title: "Management review" },
+  { code: "10", title: "Improvement" },
+  { code: "10.1", title: "Continual improvement" },
+  { code: "10.2", title: "Nonconformity and corrective action" },
+] as const;
+
+/**
+ * ISO 9001:2026 (Quality Management) module pack. Maps onto the shared module
+ * pages — QMS-specific modules (customer requirements 8.2, design & development
+ * 8.3, production & service provision 8.5) arrive with the QMS build-out.
+ */
+export const ISO_9001_MODULES: ModuleDef[] = [
+  { id: "dashboard", label: "Dashboard", href: "/dashboard", section: "QMS", clauses: ["9.1"], description: "QMS health, clause coverage, and open actions" },
+  { id: "knowledge-base", label: "Kautilya-Audit AI Agent", href: "/knowledge-base", section: "QMS", clauses: ["4-10"], description: "Search the ISO standard and validate evidence" },
+  { id: "quality-policy", label: "Quality Policy", href: "/policy?tab=policies", section: "Context, Leadership & Planning", clauses: ["5.2"], description: "Quality policy approval and communication" },
+  { id: "objectives", label: "Quality Objectives", href: "/policy?tab=objectives", section: "Context, Leadership & Planning", clauses: ["6.2"], description: "Quality objectives, KPIs, and result history" },
+  { id: "interested-parties", label: "Interested Parties & Issues", href: "/policy?tab=parties", section: "Context, Leadership & Planning", clauses: ["4.2"], description: "Stakeholders and internal/external issues" },
+  { id: "risk-management", label: "Risk & Opportunity Management", href: "/policy?tab=risks", section: "Context, Leadership & Planning", clauses: ["6.1"], description: "Risk and opportunity assessment" },
+  { id: "opportunity-management", label: "Improvement Opportunities", href: "/policy?tab=opportunities", section: "Context, Leadership & Planning", clauses: ["6.1.3", "10.1"], description: "Continual improvement opportunities" },
+  { id: "operational-planning", label: "Operational Planning", href: "/process-control", section: "Operations", clauses: ["8.1"], description: "Operational planning and control" },
+  { id: "external-providers", label: "External Providers", href: "/suppliers", section: "Operations", clauses: ["8.4"], description: "Control of externally provided processes, products and services" },
+  { id: "production-control", label: "Production & Service Provision", href: "/process-control", section: "Operations", clauses: ["8.5"], description: "Production planning, traceability, preservation" },
+  { id: "nonconforming-outputs", label: "Nonconforming Outputs", href: "/ncr", section: "Operations", clauses: ["8.7"], description: "Control of nonconforming outputs" },
+  { id: "resources", label: "Resources", href: "/hr", section: "Support", clauses: ["7.1"], description: "People, infrastructure, monitoring resources, org knowledge" },
+  { id: "competence", label: "Competence", href: "/hr", section: "Support", clauses: ["7.2"], description: "Competence requirements and records" },
+  { id: "calibration", label: "Calibration", href: "/calibration", section: "Support", clauses: ["7.1.5"], description: "Monitoring and measuring resources" },
+  { id: "document-control", label: "Documented Information", href: "/document-control", section: "Support", clauses: ["7.5"], description: "Creation and control of documented information" },
+  { id: "communication", label: "Communication", href: "/communication", section: "Support", clauses: ["7.4"], description: "Internal and external communication" },
+  { id: "customer-satisfaction", label: "Customer Satisfaction", href: "/customer-satisfaction", section: "Performance Evaluation", clauses: ["9.1.2"], description: "Customer satisfaction monitoring" },
+  { id: "kpis", label: "Performance Monitoring", href: "/policy?tab=objectives", section: "Performance Evaluation", clauses: ["9.1"], description: "Monitoring, measurement, analysis and evaluation" },
+  { id: "internal-audit", label: "Internal Audit", href: "/audit", section: "Performance Evaluation", clauses: ["9.2"], description: "Internal audit programme and matrix" },
+  { id: "management-review", label: "Management Review", href: "/management-review", section: "Performance Evaluation", clauses: ["9.3"], description: "Management review inputs and actions" },
+  { id: "audit-planning", label: "Audit Planning", href: "/audit/planning", section: "Audit", clauses: ["9.2"], description: "Plan risk-based audits" },
+  { id: "audit-checklist", label: "Audit Checklist", href: "/audit/checklist", section: "Audit", clauses: ["9.2"], description: "Audit questions and coverage" },
+  { id: "audit-evidence", label: "Evidence", href: "/audit/evidence", section: "Audit", clauses: ["7.5"], description: "Controlled audit evidence" },
+  { id: "audit-findings", label: "Findings", href: "/audit/findings", section: "Audit", clauses: ["8.7", "10.2"], description: "Audit findings and nonconformities" },
+  { id: "corrective-actions", label: "Corrective Actions", href: "/ncr", section: "Audit", clauses: ["10.2"], description: "Corrective action tracking" },
+  { id: "audit-report", label: "Audit Report", href: "/audit/report", section: "Audit", clauses: ["9.2"], description: "Audit conclusions and reports" },
+];
+
+export const STANDARDS: StandardDef[] = [
+  {
+    code: "ISO 37001:2025",
+    name: "Anti-Bribery Management",
+    systemName: "Anti-Bribery Management System",
+    modules: MODULES,
+  },
+  {
+    code: "ISO 9001:2026",
+    name: "Quality Management",
+    systemName: "Quality Management System",
+    modules: ISO_9001_MODULES,
+  },
+];
+
+export function standardByCode(code: string): StandardDef {
+  return STANDARDS.find((s) => s.code === code) ?? STANDARDS[0];
+}
+
+export const ISO_9001_2026_CLAUSES = [
+  { code: "4", title: "Context of the organization" },
+  { code: "4.1", title: "Understanding the organization and its context" },
+  { code: "4.2", title: "Understanding the needs and expectations of interested parties" },
+  { code: "4.3", title: "Determining the scope of the quality management system" },
+  { code: "4.4", title: "Quality management system" },
+  { code: "5", title: "Leadership" },
+  { code: "5.1", title: "Leadership and commitment" },
+  { code: "5.1.1", title: "General" },
+  { code: "5.1.2", title: "Customer focus" },
+  { code: "5.2", title: "Quality policy" },
+  { code: "5.3", title: "Roles, responsibilities and authorities" },
+  { code: "6", title: "Planning" },
+  { code: "6.1", title: "Actions to address risks and opportunities" },
+  { code: "6.1.1", title: "Determining risks and opportunities" },
+  { code: "6.1.2", title: "Actions to address risks" },
+  { code: "6.1.3", title: "Actions to address opportunities" },
+  { code: "6.2", title: "Quality objectives and planning to achieve them" },
+  { code: "6.3", title: "Planning of changes" },
+  { code: "7", title: "Support" },
+  { code: "7.1", title: "Resources" },
+  { code: "7.1.1", title: "General" },
+  { code: "7.1.2", title: "People" },
+  { code: "7.1.3", title: "Infrastructure" },
+  { code: "7.1.4", title: "Environment for the operation of processes" },
+  { code: "7.1.5", title: "Monitoring and measuring resources" },
+  { code: "7.1.6", title: "Organizational knowledge" },
+  { code: "7.2", title: "Competence" },
+  { code: "7.3", title: "Awareness" },
+  { code: "7.4", title: "Communication" },
+  { code: "7.5", title: "Documented information" },
+  { code: "7.5.1", title: "General" },
+  { code: "7.5.2", title: "Creating and updating documented information" },
+  { code: "7.5.3", title: "Control of documented information" },
+  { code: "8", title: "Operation" },
+  { code: "8.1", title: "Operational planning and control" },
+  { code: "8.2", title: "Requirements for products and services" },
+  { code: "8.2.1", title: "Customer communication" },
+  { code: "8.2.2", title: "Determining requirements for products and services" },
+  { code: "8.2.3", title: "Review of requirements for products and services" },
+  { code: "8.2.4", title: "Changes to requirements for products and services" },
+  { code: "8.3", title: "Design and development of products and services" },
+  { code: "8.3.1", title: "General" },
+  { code: "8.3.2", title: "Design and development planning" },
+  { code: "8.3.3", title: "Design and development inputs" },
+  { code: "8.3.4", title: "Design and development controls" },
+  { code: "8.3.5", title: "Design and development outputs" },
+  { code: "8.3.6", title: "Design and development changes" },
+  { code: "8.4", title: "Control of externally provided processes, products and services" },
+  { code: "8.4.1", title: "General" },
+  { code: "8.4.2", title: "Type and extent of control" },
+  { code: "8.4.3", title: "Information for external providers" },
+  { code: "8.5", title: "Production and service provision" },
+  { code: "8.5.1", title: "Control of production and service provision" },
+  { code: "8.5.2", title: "Identification and traceability" },
+  { code: "8.5.3", title: "Property belonging to customers or external providers" },
+  { code: "8.5.4", title: "Preservation" },
+  { code: "8.5.5", title: "Post-delivery activities" },
+  { code: "8.5.6", title: "Control of changes" },
+  { code: "8.6", title: "Release of products and services" },
+  { code: "8.7", title: "Control of nonconforming outputs" },
+  { code: "9", title: "Performance evaluation" },
+  { code: "9.1", title: "Monitoring, measurement, analysis and evaluation" },
+  { code: "9.1.1", title: "General" },
+  { code: "9.1.2", title: "Customer satisfaction" },
+  { code: "9.1.3", title: "Analysis and evaluation" },
+  { code: "9.2", title: "Internal audit" },
+  { code: "9.2.1", title: "General" },
+  { code: "9.2.2", title: "Internal audit programme" },
+  { code: "9.3", title: "Management review" },
+  { code: "9.3.1", title: "General" },
+  { code: "9.3.2", title: "Management review inputs" },
+  { code: "9.3.3", title: "Management review results" },
   { code: "10", title: "Improvement" },
   { code: "10.1", title: "Continual improvement" },
   { code: "10.2", title: "Nonconformity and corrective action" },

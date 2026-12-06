@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { MODULES } from "@/lib/catalog";
+import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
 
 export default function DashboardPage() {
+  const { standard, profile } = useStandard();
   const docs = useList<{ id: string }>("/documents");
   const ncrs = useList<{ id: string; status: string }>("/ncrs");
-  const clauses = useList<{ code: string; title: string }>("/clauses");
+  const clauses = useList<{ code: string; title: string }>(`/clauses?standard=${encodeURIComponent(standard)}`);
   const open = ncrs.data.filter((n) => n.status === "open").length;
 
   const groups = [
@@ -30,7 +32,7 @@ export default function DashboardPage() {
     <div>
       <PageHeader
         title="Dashboard"
-        subtitle="ISO 37001:2025 anti-bribery management system — Uno Corp trial tenant."
+        subtitle={`${profile.name} — ${standard}.`}
       />
       <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card label="Controlled documents" value={docs.data.length} href="/document-control" />
