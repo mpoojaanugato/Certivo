@@ -61,7 +61,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
       <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="mb-6">
-          <div className="text-lg font-bold tracking-tight text-slate-900">ESDX ABMS</div>
+          <div className="text-lg font-bold tracking-tight text-slate-900">Certivo</div>
           <div className="text-xs uppercase tracking-[0.2em] text-slate-400">
             ISO 37001:2025 · Anti-Bribery Management
           </div>

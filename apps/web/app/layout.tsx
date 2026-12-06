@@ -4,7 +4,7 @@ import { OrgProvider } from "@/lib/org";
 import "./globals.css";
 
 export const metadata = {
-  title: "ISO 37001:2025 ABMS",
+  title: "Certivo — ISO 37001:2025 ABMS",
   description: "Anti-bribery management system",
 };
 

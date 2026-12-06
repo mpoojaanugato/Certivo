@@ -41,10 +41,10 @@ export function Sidebar() {
     <aside className="w-full shrink-0 border-b border-slate-200/80 bg-[linear-gradient(180deg,#0f233d_0%,#122d4a_100%)] text-slate-200 shadow-soft md:h-screen md:w-[248px] md:border-b-0 md:border-r md:overflow-y-auto">
       <div className="flex items-center gap-3 border-b border-white/10 px-4 py-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#2f6fed_0%,#53d4ff_100%)] text-base font-black text-white shadow-glow">
-          E
+          C
         </div>
         <div>
-          <div className="text-sm font-bold tracking-[0.14em] text-white">ESDX</div>
+          <div className="text-sm font-bold tracking-[0.14em] text-white">Certivo</div>
           <div className="text-[10px] uppercase tracking-[0.24em] text-sky-200/80">ABMS</div>
         </div>
       </div>
