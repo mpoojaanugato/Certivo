@@ -22,6 +22,8 @@ from app.models import (
     AuditReport,
     AuditCell,
     AuditProcess,
+    CustomerRequirement,
+    DesignProject,
     Feedback,
     Instrument,
     InterestedParty,
@@ -33,6 +35,8 @@ from app.models import (
     Personnel,
     Policy,
     PolicyRevision,
+    ProductionOrder,
+    ReleaseRecord,
     Risk,
     StandardClause,
     Supplier,
@@ -42,6 +46,10 @@ from app.models import (
 from app.routers.core import get_org
 from app.schemas import (
     AuditAssessmentIn,
+    CustomerRequirementIn,
+    CustomerRequirementOut,
+    DesignProjectIn,
+    DesignProjectOut,
     AuditAssessmentOut,
     AuditEvidenceIn,
     AuditEvidenceOut,
@@ -74,7 +82,11 @@ from app.schemas import (
     PolicyOut,
     PolicyRevisionOut,
     ProcessIn,
+    ProductionOrderIn,
+    ProductionOrderOut,
     ProcessOut,
+    ReleaseRecordIn,
+    ReleaseRecordOut,
     ReviewIn,
     ReviewOut,
     RiskIn,
@@ -133,6 +145,19 @@ router.include_router(
 )
 router.include_router(
     crud_router(prefix="/processes", tags=["process-control"], model=AbmsProcess, schema_in=ProcessIn, schema_out=ProcessOut)
+)
+# ISO 9001 QMS operation modules (§8.2–8.6)
+router.include_router(
+    crud_router(prefix="/customer-requirements", tags=["qms"], model=CustomerRequirement, schema_in=CustomerRequirementIn, schema_out=CustomerRequirementOut)
+)
+router.include_router(
+    crud_router(prefix="/design-projects", tags=["qms"], model=DesignProject, schema_in=DesignProjectIn, schema_out=DesignProjectOut)
+)
+router.include_router(
+    crud_router(prefix="/production-orders", tags=["qms"], model=ProductionOrder, schema_in=ProductionOrderIn, schema_out=ProductionOrderOut)
+)
+router.include_router(
+    crud_router(prefix="/releases", tags=["qms"], model=ReleaseRecord, schema_in=ReleaseRecordIn, schema_out=ReleaseRecordOut)
 )
 
 

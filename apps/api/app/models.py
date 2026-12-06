@@ -677,3 +677,74 @@ class AbmsProcess(Base):
     status: Mapped[str] = mapped_column(String, default="draft")
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class CustomerRequirement(Base):
+    """ISO 9001 §8.2 — requirements for products and services."""
+
+    __tablename__ = "customer_requirements"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    org_id: Mapped[str] = mapped_column(String, ForeignKey("organizations.id"))
+    standard_code: Mapped[str] = mapped_column(String, default="ISO 9001:2026")
+    customer: Mapped[str] = mapped_column(String, nullable=False)
+    ref: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="determined")  # determined | in_review | confirmed | changed
+    clause_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DesignProject(Base):
+    """ISO 9001 §8.3 — design and development of products and services."""
+
+    __tablename__ = "design_projects"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    org_id: Mapped[str] = mapped_column(String, ForeignKey("organizations.id"))
+    standard_code: Mapped[str] = mapped_column(String, default="ISO 9001:2026")
+    title: Mapped[str] = mapped_column(String, nullable=False)
+    product_service: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    stage: Mapped[Optional[str]] = mapped_column(String, nullable=True)  # planning | inputs | controls | outputs | verification | validation | change
+    lead: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="planning")
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    clause_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ProductionOrder(Base):
+    """ISO 9001 §8.5 — production and service provision."""
+
+    __tablename__ = "production_orders"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    org_id: Mapped[str] = mapped_column(String, ForeignKey("organizations.id"))
+    standard_code: Mapped[str] = mapped_column(String, default="ISO 9001:2026")
+    order_ref: Mapped[str] = mapped_column(String, nullable=False)
+    product_service: Mapped[str] = mapped_column(String, nullable=False)
+    quantity: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    planned_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    status: Mapped[str] = mapped_column(String, default="planned")  # planned | in_progress | released | held
+    identification: Mapped[Optional[str]] = mapped_column(Text, nullable=True)  # traceability
+    preservation: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    clause_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ReleaseRecord(Base):
+    """ISO 9001 §8.6 — release of products and services."""
+
+    __tablename__ = "release_records"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=uuid_str)
+    org_id: Mapped[str] = mapped_column(String, ForeignKey("organizations.id"))
+    standard_code: Mapped[str] = mapped_column(String, default="ISO 9001:2026")
+    release_ref: Mapped[str] = mapped_column(String, nullable=False)
+    item_ref: Mapped[str] = mapped_column(String, nullable=False)
+    criteria: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    decision: Mapped[str] = mapped_column(String, default="released")  # released | conditional | rejected
+    released_by: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    release_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    clause_code: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())

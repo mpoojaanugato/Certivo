@@ -874,3 +874,101 @@ class ProcessOut(OrmModel):
     status: str
     description: Optional[str] = None
     created_at: Optional[datetime] = None
+
+
+class CustomerRequirementIn(BaseModel):
+    customer: str
+    ref: Optional[str] = None
+    description: Optional[str] = None
+    status: str = "determined"
+    clause_code: Optional[str] = None
+    standard_code: str = "ISO 9001:2026"
+
+
+class CustomerRequirementOut(OrmModel):
+    id: str
+    org_id: str
+    standard_code: Optional[str] = None
+    customer: str
+    ref: Optional[str] = None
+    description: Optional[str] = None
+    status: Optional[str] = None
+    clause_code: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class DesignProjectIn(BaseModel):
+    title: str
+    product_service: Optional[str] = None
+    stage: Optional[str] = None
+    lead: Optional[str] = None
+    status: str = "planning"
+    description: Optional[str] = None
+    clause_code: Optional[str] = None
+    standard_code: str = "ISO 9001:2026"
+
+
+class DesignProjectOut(OrmModel):
+    id: str
+    org_id: str
+    standard_code: Optional[str] = None
+    title: str
+    product_service: Optional[str] = None
+    stage: Optional[str] = None
+    lead: Optional[str] = None
+    status: Optional[str] = None
+    description: Optional[str] = None
+    clause_code: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class ProductionOrderIn(BaseModel):
+    order_ref: str
+    product_service: str
+    quantity: Optional[str] = None
+    planned_date: Optional[date] = None
+    status: str = "planned"
+    identification: Optional[str] = None
+    preservation: Optional[str] = None
+    clause_code: Optional[str] = None
+    standard_code: str = "ISO 9001:2026"
+
+
+class ProductionOrderOut(OrmModel):
+    id: str
+    org_id: str
+    standard_code: Optional[str] = None
+    order_ref: str
+    product_service: str
+    quantity: Optional[str] = None
+    planned_date: Optional[date] = None
+    status: Optional[str] = None
+    identification: Optional[str] = None
+    preservation: Optional[str] = None
+    clause_code: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class ReleaseRecordIn(BaseModel):
+    release_ref: str
+    item_ref: str
+    criteria: Optional[str] = None
+    decision: str = "released"
+    released_by: Optional[str] = None
+    release_date: Optional[date] = None
+    clause_code: Optional[str] = None
+    standard_code: str = "ISO 9001:2026"
+
+
+class ReleaseRecordOut(OrmModel):
+    id: str
+    org_id: str
+    standard_code: Optional[str] = None
+    release_ref: str
+    item_ref: str
+    criteria: Optional[str] = None
+    decision: Optional[str] = None
+    released_by: Optional[str] = None
+    release_date: Optional[date] = None
+    clause_code: Optional[str] = None
+    created_at: Optional[datetime] = None

@@ -106,9 +106,9 @@ export const ISO_37001_2025_CLAUSES = [
 ] as const;
 
 /**
- * ISO 9001:2026 (Quality Management) module pack. Maps onto the shared module
- * pages — QMS-specific modules (customer requirements 8.2, design & development
- * 8.3, production & service provision 8.5) arrive with the QMS build-out.
+ * ISO 9001:2026 (Quality Management) module pack. QMS operation modules
+ * (customer requirements §8.2, design & development §8.3, production §8.5,
+ * release §8.6) have dedicated pages; shared modules cover the rest.
  */
 export const ISO_9001_MODULES: ModuleDef[] = [
   { id: "dashboard", label: "Dashboard", href: "/dashboard", section: "QMS", clauses: ["9.1"], description: "QMS health, clause coverage, and open actions" },
@@ -119,8 +119,11 @@ export const ISO_9001_MODULES: ModuleDef[] = [
   { id: "risk-management", label: "Risk & Opportunity Management", href: "/policy?tab=risks", section: "Context, Leadership & Planning", clauses: ["6.1"], description: "Risk and opportunity assessment" },
   { id: "opportunity-management", label: "Improvement Opportunities", href: "/policy?tab=opportunities", section: "Context, Leadership & Planning", clauses: ["6.1.3", "10.1"], description: "Continual improvement opportunities" },
   { id: "operational-planning", label: "Operational Planning", href: "/process-control", section: "Operations", clauses: ["8.1"], description: "Operational planning and control" },
+  { id: "customer-requirements", label: "Customer Requirements", href: "/customer-requirements", section: "Operations", clauses: ["8.2"], description: "Determine, review and manage customer requirements" },
+  { id: "design-development", label: "Design & Development", href: "/design-development", section: "Operations", clauses: ["8.3"], description: "Design and development planning and control" },
   { id: "external-providers", label: "External Providers", href: "/suppliers", section: "Operations", clauses: ["8.4"], description: "Control of externally provided processes, products and services" },
-  { id: "production-control", label: "Production & Service Provision", href: "/process-control", section: "Operations", clauses: ["8.5"], description: "Production planning, traceability, preservation" },
+  { id: "production-control", label: "Production & Service Provision", href: "/production", section: "Operations", clauses: ["8.5"], description: "Production planning, traceability, preservation" },
+  { id: "releases", label: "Release of Products & Services", href: "/releases", section: "Operations", clauses: ["8.6"], description: "Verify outputs before release" },
   { id: "nonconforming-outputs", label: "Nonconforming Outputs", href: "/ncr", section: "Operations", clauses: ["8.7"], description: "Control of nonconforming outputs" },
   { id: "resources", label: "Resources", href: "/hr", section: "Support", clauses: ["7.1"], description: "People, infrastructure, monitoring resources, org knowledge" },
   { id: "competence", label: "Competence", href: "/hr", section: "Support", clauses: ["7.2"], description: "Competence requirements and records" },
