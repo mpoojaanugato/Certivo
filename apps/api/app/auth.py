@@ -207,12 +207,23 @@ class AuthMiddleware(BaseHTTPMiddleware):
                     db.close()
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        except Exception as exc:
+            return JSONResponse(
+                {"detail": f"Auth backend error: {type(exc).__name__}: {exc}"},
+                status_code=500,
+            )
 
         _ctx_user_id.set(user.id)
         _ctx_user_email.set(user.email)
         _ctx_org_id.set(org.id)
         _ctx_role.set(role)
-        return await call_next(request)
+        try:
+            return await call_next(request)
+        except Exception as exc:
+            return JSONResponse(
+                {"detail": f"Request error: {type(exc).__name__}: {exc}"},
+                status_code=500,
+            )
 
 
 def current_user_id() -> Optional[str]:
