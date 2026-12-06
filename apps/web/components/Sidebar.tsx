@@ -41,7 +41,7 @@ export function Sidebar() {
         </div>
         <div>
           <div className="text-sm font-bold tracking-[0.14em] text-white">Certivo</div>
-          <div className="text-[10px] uppercase tracking-[0.24em] text-sky-200/80">ABMS</div>
+          <div className="text-[10px] uppercase tracking-[0.24em] text-sky-200/80">ISO Compliance</div>
         </div>
       </div>
 

@@ -63,7 +63,7 @@ export default function LoginPage() {
         <div className="mb-6">
           <div className="text-lg font-bold tracking-tight text-slate-900">Certivo</div>
           <div className="text-xs uppercase tracking-[0.2em] text-slate-400">
-            ISO 37001:2025 · Anti-Bribery Management
+            ISO Compliance Management
           </div>
         </div>
 
