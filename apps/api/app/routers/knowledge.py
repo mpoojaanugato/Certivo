@@ -126,8 +126,10 @@ def search_knowledge(
     try:
         kb = _kb_for_standard(db, standard or DEFAULT_STANDARD)
         return kb.search(query, clause, limit)
-    except FileNotFoundError as exc:
-        raise HTTPException(503, str(exc)) from exc
+    except (FileNotFoundError, HTTPException):
+        # No source PDF is deployed on serverless and no chunk matched —
+        # an empty result set is more useful than a 503.
+        return []
 
 
 @router.post("/ask", response_model=KnowledgeAskOut)
@@ -158,6 +160,10 @@ def validate_knowledge(payload: KnowledgeValidationIn, standard: Optional[str] =
         kb = _kb_for_standard(db, standard or DEFAULT_STANDARD)
         return kb.validate(payload.clause_code, payload.details)
     except FileNotFoundError as exc:
-        raise HTTPException(503, str(exc)) from exc
+        raise HTTPException(
+            404, f"No ingested content available for clause {payload.clause_code}"
+        ) from exc
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(404, str(exc)) from exc
