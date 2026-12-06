@@ -129,6 +129,28 @@ def ingest_pdf(
         for content in _chunk_section(section):
             pieces.append((section, content))
 
+    # Parent-clause aggregate chunks: one overview chunk-set per top-level
+    # clause (4–10) so broad queries ("what does Clause 8 cover?") retrieve a
+    # condensed view instead of only leaf-level fragments. Tagged with the
+    # parent clause code — distinguishable from leaf chunks (no dot).
+    families: dict[str, list[ClauseSection]] = {}
+    for section in sections:
+        family = section.code.split(".")[0]
+        if family and family[0].isdigit():
+            families.setdefault(family, []).append(section)
+    for family, members in families.items():
+        if len(members) < 2:
+            continue
+        title = next((m.title for m in members if m.code == family), members[0].title)
+        aggregate = ClauseSection(
+            code=family,
+            title=title,
+            page=members[0].page,
+            text="\n\n".join(m.text for m in members if m.text.strip()),
+        )
+        for content in _chunk_section(aggregate):
+            pieces.append((aggregate, content))
+
     rows: list[KnowledgeChunk] = []
     for i, (section, content) in enumerate(pieces):
         rows.append(
@@ -170,10 +192,36 @@ def vector_search(
 
     On Postgres this uses the pgvector HNSW index (``<=>`` cosine distance);
     elsewhere it falls back to in-Python cosine similarity.
+
+    Unfiltered searches are diversified across top-level clauses so one
+    clause can't fill the whole top-k; clause-scoped searches return the
+    best matches within that clause unchanged.
     """
+    fetch_limit = limit if clause_code else limit * 5
     if db.get_bind().dialect.name == "postgresql":
-        return _vector_search_pgvector(db, query, standard_code, clause_code, limit)
-    return _vector_search_python(db, query, standard_code, clause_code, limit)
+        results = _vector_search_pgvector(db, query, standard_code, clause_code, fetch_limit)
+    else:
+        results = _vector_search_python(db, query, standard_code, clause_code, fetch_limit)
+    if clause_code:
+        return results[:limit]
+    return _diversify_by_clause(results, limit)
+
+
+def _diversify_by_clause(results: list[dict], limit: int) -> list[dict]:
+    """Cap hits per top-level clause family so related clauses get
+    representation in the top-k."""
+    max_per_clause = max(2, -(-limit // 3))
+    counts: dict[str, int] = {}
+    out: list[dict] = []
+    for r in results:
+        family = (r.get("clause_code") or "").split(".")[0] or "_"
+        if counts.get(family, 0) >= max_per_clause:
+            continue
+        counts[family] = counts.get(family, 0) + 1
+        out.append(r)
+        if len(out) >= limit:
+            break
+    return out
 
 
 def _vector_search_pgvector(
