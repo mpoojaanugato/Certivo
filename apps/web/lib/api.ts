@@ -7,7 +7,7 @@ export const API_BASE =
 
 const ORG_KEY = "ams.org_id";
 
-async function authHeaders(): Promise<Record<string, string>> {
+export async function authHeaders(): Promise<Record<string, string>> {
   if (typeof window === "undefined") return {};
   const headers: Record<string, string> = {};
   const orgId = window.localStorage.getItem(ORG_KEY);

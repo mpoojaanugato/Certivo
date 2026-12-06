@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { Field, GhostButton, PageHeader, PrimaryButton, inputClass } from "@/components/ui";
-import { API_BASE, api } from "@/lib/api";
+import { API_BASE, api, authHeaders } from "@/lib/api";
 
 const sections = ["Executive Summary", "Audit Scope", "Audit Team", "Audit Methodology", "Audit Results", "Findings", "Evidence Summary", "Conclusion", "Appendix"];
 type ReportData = { audit: { audit_number: string; organization: string; standard: string; start_date?: string; end_date?: string; scope: string; lead_auditor: string; processes: string[] }; readiness: Record<string, boolean>; stats: { total_requirements: number; assessed: number; conforming: number; nonconforming: number; observations: number; ofi: number; na: number; evidence: number; findings: number }; report?: { conclusion?: string; template?: string; included_sections?: string[] } | null };
@@ -73,7 +73,7 @@ export default function AuditReportPage() {
     if (!data) return;
     const reportData = data;
     await save();
-    const response = await fetch(`${API_BASE}/v1/audit-report/${auditId}/docx`, { cache: "no-store" });
+    const response = await fetch(`${API_BASE}/v1/audit-report/${auditId}/docx`, { cache: "no-store", headers: await authHeaders() });
     if (!response.ok) throw new Error(await response.text() || "Unable to generate DOCX");
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);

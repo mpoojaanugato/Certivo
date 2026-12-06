@@ -34,6 +34,7 @@ DEV_USER_EMAIL = "dev@localhost"
 
 PUBLIC_PATHS = {
     "/health",
+    "/debug/env",
     "/docs",
     "/openapi.json",
     "/redoc",
