@@ -212,6 +212,7 @@ export default function AuditChecklistPage() {
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [draftEvidence, setDraftEvidence] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [generating, setGenerating] = useState(false);
 
   const loadRequirements = async () => {
     try {
@@ -256,6 +257,30 @@ export default function AuditChecklistPage() {
       setRequirements(defaultRequirements);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const generateFromStandard = async () => {
+    setGenerating(true);
+    try {
+      const std = audit.standard || "ISO 37001:2025";
+      const clauses = await api<{ code: string; title: string }[]>(`/clauses?standard=${encodeURIComponent(std)}`);
+      const subClauses = clauses.filter((c) => c.code.includes("."));
+      for (const clause of subClauses) {
+        await api(`/v1/audit-planning/${auditId}/requirements`, {
+          method: "POST",
+          body: JSON.stringify({
+            code: clause.code,
+            title: clause.title,
+            clause_code: clause.code,
+            description: clause.title,
+            status: "planned",
+          }),
+        });
+      }
+      await loadRequirements();
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -435,7 +460,15 @@ export default function AuditChecklistPage() {
 
   return (
     <div>
-      <PageHeader title={audit.organization} subtitle={`${audit.standard} • ${audit.audit_number}`} />
+      <PageHeader
+        title={audit.organization}
+        subtitle={`${audit.standard} • ${audit.audit_number}`}
+        actions={
+          <GhostButton onClick={generateFromStandard}>
+            {generating ? "Generating…" : `⚡ Generate from ${audit.standard?.split(":")[0] || "standard"}`}
+          </GhostButton>
+        }
+      />
 
       {isLoading && (
         <div className="mb-6 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500 shadow-sm">
@@ -464,7 +497,7 @@ export default function AuditChecklistPage() {
 
       <div className="grid gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
         <aside className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">ISO 37001</div>
+          <div className="mb-3 text-sm font-semibold uppercase tracking-[0.14em] text-slate-500">{audit.standard?.split(":")[0] || "Standard"}</div>
           <div className="space-y-2">
             {CLAUSES.map((clause) => (
               <div key={clause.code} className="rounded-xl border border-slate-200 bg-slate-50">

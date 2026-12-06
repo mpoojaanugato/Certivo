@@ -2,31 +2,30 @@
 
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
-import { MODULES } from "@/lib/catalog";
+import { STANDARDS } from "@/lib/catalog";
 import { useStandard } from "@/lib/standard";
 import { useList } from "@/lib/useList";
+
+const NAV_ONLY = new Set(["dashboard", "knowledge-base"]);
 
 export default function DashboardPage() {
   const { standard, profile } = useStandard();
   const docs = useList<{ id: string }>("/documents");
   const ncrs = useList<{ id: string; status: string }>("/ncrs");
-  const clauses = useList<{ code: string; title: string }>(`/clauses?standard=${encodeURIComponent(standard)}`);
+  const clauses37001 = useList<{ code: string }>(`/clauses?standard=${encodeURIComponent(STANDARDS[0].code)}`);
+  const clauses9001 = useList<{ code: string }>(`/clauses?standard=${encodeURIComponent(STANDARDS[1].code)}`);
+  const clauseCounts = [clauses37001.data.length, clauses9001.data.length];
+  const activeClauseCount = clauseCounts[STANDARDS.findIndex((s) => s.code === standard)] ?? 0;
   const open = ncrs.data.filter((n) => n.status === "open").length;
+  const qms = standard.startsWith("ISO 9001");
 
-  const groups = [
-    {
-      title: "Governance & Leadership",
-      items: MODULES.filter((m) => ["policy", "management-review", "hr", "communication"].includes(m.id)),
-    },
-    {
-      title: "Operational Controls",
-      items: MODULES.filter((m) => ["document-control", "suppliers", "process-control", "calibration", "ncr"].includes(m.id)),
-    },
-    {
-      title: "Monitoring & Improvement",
-      items: MODULES.filter((m) => ["audit", "customer-satisfaction"].includes(m.id)),
-    },
-  ];
+  const sections: { title: string; items: typeof profile.modules }[] = [];
+  for (const m of profile.modules) {
+    if (NAV_ONLY.has(m.id)) continue;
+    const last = sections[sections.length - 1];
+    if (last && last.title === m.section) last.items.push(m);
+    else sections.push({ title: m.section, items: [m] });
+  }
 
   return (
     <div>
@@ -34,14 +33,35 @@ export default function DashboardPage() {
         title="Dashboard"
         subtitle={`${profile.name} — ${standard}.`}
       />
-      <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Card label="Controlled documents" value={docs.data.length} href="/document-control" />
-        <Card label="Open NCRs" value={open} href="/ncr" />
-        <Card label="Clauses in catalog" value={clauses.data.length} href="/document-control" />
+        <Card label={qms ? "Open nonconformities" : "Open NCRs"} value={open} href="/ncr" />
+        <Card label="Clauses in catalog" value={activeClauseCount} href="/document-control" />
       </div>
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Management System</h2>
+
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Standards Coverage</h2>
+      <div className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {STANDARDS.map((s, i) => (
+          <Link
+            key={s.code}
+            href="/knowledge-base"
+            className={`rounded-xl border bg-white p-4 transition hover:shadow-sm ${s.code === standard ? "border-blue-300 ring-1 ring-blue-200" : "border-slate-200"}`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="font-medium text-slate-900">{s.name}</div>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">{s.code}</span>
+            </div>
+            <div className="mt-1 text-sm text-slate-500">{s.systemName}</div>
+            <div className="mt-2 text-xs text-slate-400">
+              {clauseCounts[i]} clauses · {s.modules.length} modules{s.code === standard ? " · active" : ""}
+            </div>
+          </Link>
+        ))}
+      </div>
+
+      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{profile.systemName}</h2>
       <div className="space-y-6">
-        {groups.map((group) => (
+        {sections.map((group) => (
           <div key={group.title}>
             <div className="mb-3 border-b border-slate-200 pb-2">
               <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{group.title}</h3>
