@@ -19,7 +19,7 @@ const STATUSES = ["determined", "in_review", "confirmed", "changed"];
 
 export default function CustomerRequirementsPage() {
   const { standard } = useStandard();
-  const { data, reload } = useList<Row>("/v1/customer-requirements");
+  const { data, reload } = useList<Row>(`/v1/customer-requirements?standard=${encodeURIComponent(standard)}`);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rows = data.filter(

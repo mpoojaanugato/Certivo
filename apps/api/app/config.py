@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import os
+from typing import Optional
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,16 +39,26 @@ class Settings(BaseSettings):
     chat_api_key: str = ""
     chat_model: str = "llama3.2:3b"
 
-    # Run schema migrations + seeding on app startup. Disable on serverless
-    # (Vercel etc.) where every cold start would repeat the full migration
-    # suite — run `alembic upgrade head` once at deploy time instead.
-    run_startup_migrations: bool = True
+    # Run schema migrations + seeding on app startup. On serverless
+    # (Vercel etc.) every cold start would repeat the full migration
+    # suite, so it defaults to OFF there — run `alembic upgrade head`
+    # once at deploy time instead. Set RUN_STARTUP_MIGRATIONS=true to
+    # force-enable, false to force-disable elsewhere.
+    run_startup_migrations: Optional[bool] = None
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def cors_list(self) -> list[str]:
         return [item.strip() for item in self.api_cors_origins.split(",") if item.strip()]
+
+    @property
+    def run_migrations(self) -> bool:
+        if self.run_startup_migrations is not None:
+            return self.run_startup_migrations
+        # Vercel sets VERCEL=1 automatically; other serverless hosts can
+        # opt out explicitly via RUN_STARTUP_MIGRATIONS=false.
+        return not bool(os.environ.get("VERCEL"))
 
 
 settings = Settings()

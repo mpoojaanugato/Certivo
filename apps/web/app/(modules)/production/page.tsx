@@ -20,7 +20,7 @@ const STATUSES = ["planned", "in_progress", "released", "held"];
 
 export default function ProductionPage() {
   const { standard } = useStandard();
-  const { data, reload } = useList<Row>("/v1/production-orders");
+  const { data, reload } = useList<Row>(`/v1/production-orders?standard=${encodeURIComponent(standard)}`);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rows = data.filter(

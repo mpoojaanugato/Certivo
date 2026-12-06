@@ -29,10 +29,12 @@ def crud_router(
     router = APIRouter(prefix=prefix, tags=tags)
 
     @router.get("", response_model=list[schema_out])
-    def list_items(db: Session = Depends(get_db)):
+    def list_items(standard: Optional[str] = None, db: Session = Depends(get_db)):
         q = db.query(model)
         if org_scoped:
             q = q.filter(model.org_id == _org_id(db))
+        if standard and hasattr(model, "standard_code"):
+            q = q.filter(model.standard_code == standard)
         return q.order_by(model.created_at.desc()).all()
 
     @router.post("", response_model=schema_out)

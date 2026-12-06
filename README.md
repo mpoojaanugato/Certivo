@@ -128,8 +128,36 @@ Free-tier providers that work: **Google Gemini** embeddings (~1,500 req/day free
 
 Ingest still runs locally/CI (`python -m app.ingest`) and writes straight to Supabase — chunking is plain text processing, no Ollama needed anywhere.
 
+**Important:** embedding vectors are model-specific. If you switch providers (e.g. Ollama → Gemini), re-ingest every standard (`python -m app.ingest ...`) or search/ask results will be meaningless.
+
+### Vercel production env vars
+
+**API project** (`certivo-ten` → Settings → Environment Variables → Production):
+
+```
+DATABASE_URL=postgresql+psycopg://postgres.<ref>:<pwd>@aws-0-<region>.pooler.supabase.com:5432/postgres
+SUPABASE_URL=https://<ref>.supabase.co
+AUTH_REQUIRED=true
+API_CORS_ORIGINS=https://<web-domain>
+EMBEDDING_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+EMBEDDING_API_KEY=<gemini-key>
+EMBEDDING_MODEL=gemini-embedding-001
+EMBEDDING_DIMENSIONS=768
+CHAT_MODEL=gemini-2.0-flash-lite
+```
+
+`RUN_STARTUP_MIGRATIONS` is **not required** — it now auto-disables on Vercel (`VERCEL` env is set automatically). Set it only to override. `SUPABASE_JWT_SECRET` is only needed for legacy HS256 projects; ES256 projects verify via JWKS.
+
+**Web project** (`certivo-xvxk`):
+
+```
+API_PROXY_TARGET=https://<api-domain>.vercel.app   # no trailing slash
+NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=<publishable-key>
+```
+
 ## Database migrations
-mehtau@kgsafricatau@kgsafrica1
+
 Alembic owns the schema (`apps/api/alembic/`). On startup the API runs `alembic upgrade head`; databases created before Alembic was adopted are stamped at head automatically and missing tables are created via `create_all`. The legacy `supabase/migrations/*.sql` files remain for reference/manual Supabase setup.
 
 ```bash

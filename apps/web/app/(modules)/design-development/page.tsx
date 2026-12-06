@@ -20,7 +20,7 @@ const STATUSES = ["planning", "in_progress", "verification", "validation", "comp
 
 export default function DesignDevelopmentPage() {
   const { standard } = useStandard();
-  const { data, reload } = useList<Row>("/v1/design-projects");
+  const { data, reload } = useList<Row>(`/v1/design-projects?standard=${encodeURIComponent(standard)}`);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rows = data.filter(

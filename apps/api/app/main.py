@@ -41,7 +41,7 @@ app.add_middleware(
 
 @app.on_event("startup")
 def startup():
-    if not settings.run_startup_migrations:
+    if not settings.run_migrations:
         return
     run_migrations()
     Base.metadata.create_all(bind=engine)
@@ -63,37 +63,6 @@ def startup():
 @app.get("/health")
 def health():
     return {"ok": True, "standard": "ISO 37001:2025"}
-
-
-@app.get("/debug/env")
-def debug_env():
-    """Temporary deployment diagnostic — reports masked config and DB reachability."""
-    from sqlalchemy import text
-
-    db_url = settings.database_url
-    masked = db_url
-    if "://" in db_url:
-        scheme, rest = db_url.split("://", 1)
-        if "@" in rest:
-            creds, hostpart = rest.rsplit("@", 1)
-            user = creds.split(":", 1)[0]
-            masked = f"{scheme}://{user}:***@{hostpart}"
-    db_status = {}
-    try:
-        with engine.connect() as conn:
-            db_status["ok"] = True
-            db_status["dialect"] = engine.dialect.name
-            db_status["users_count"] = conn.execute(text("select count(*) from users")).scalar()
-    except Exception as exc:
-        db_status["ok"] = False
-        db_status["error"] = f"{type(exc).__name__}: {exc}"
-    return {
-        "database_url": masked,
-        "supabase_url_set": bool(settings.supabase_url),
-        "auth_required": settings.auth_required,
-        "run_startup_migrations": settings.run_startup_migrations,
-        "db": db_status,
-    }
 
 
 app.include_router(core_router)

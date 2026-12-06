@@ -20,7 +20,7 @@ const DECISIONS = ["released", "conditional", "rejected"];
 
 export default function ReleasesPage() {
   const { standard } = useStandard();
-  const { data, reload } = useList<Row>("/v1/releases");
+  const { data, reload } = useList<Row>(`/v1/releases?standard=${encodeURIComponent(standard)}`);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const rows = data.filter(
