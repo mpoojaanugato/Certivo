@@ -240,20 +240,15 @@ def validate_clause(
     """Keyword-coverage validation against ingested chunks (no PDF needed —
     works on serverless where the source PDF isn't deployed)."""
     clause = clause_code.strip().lstrip("§")
-    q = (
-        db.query(KnowledgeChunk)
-        .filter(
-            or_(
-                KnowledgeChunk.clause_code == clause,
-                KnowledgeChunk.clause_code.like(f"{clause}.%"),
-            )
+    q = db.query(KnowledgeChunk).filter(
+        or_(
+            KnowledgeChunk.clause_code == clause,
+            KnowledgeChunk.clause_code.like(f"{clause}.%"),
         )
-        .order_by(KnowledgeChunk.chunk_index)
-        .limit(300)
     )
     if standard_code:
         q = q.filter(KnowledgeChunk.standard_code == standard_code)
-    chunks = q.all()
+    chunks = q.order_by(KnowledgeChunk.chunk_index).limit(300).all()
     if not chunks:
         raise ValueError(f"Clause {clause_code} was not found in the ingested standards")
 
