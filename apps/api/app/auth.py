@@ -52,9 +52,20 @@ def _get_jwks_client() -> PyJWKClient:
 
 
 def verify_supabase_token(token: str) -> dict[str, Any]:
-    """Verify a Supabase access token and return its claims."""
+    """Verify a Supabase access token and return its claims.
+
+    Supabase projects sign access tokens with either asymmetric keys
+    (ES256/RS256/EdDSA, verified via JWKS) or the legacy HS256 JWT secret —
+    the token header tells us which.
+    """
     try:
-        if settings.supabase_jwt_secret:
+        alg = jwt.get_unverified_header(token).get("alg", "")
+        if alg == "HS256":
+            if not settings.supabase_jwt_secret:
+                raise HTTPException(
+                    401,
+                    "Token uses HS256 but SUPABASE_JWT_SECRET is not configured",
+                )
             return jwt.decode(
                 token,
                 settings.supabase_jwt_secret,
