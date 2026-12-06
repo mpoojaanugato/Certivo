@@ -12,11 +12,12 @@ import uuid
 from pathlib import Path
 from typing import Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app import embeddings
 from app.config import settings
-from app.knowledge_base import ClauseSection, extract_clause_sections
+from app.knowledge_base import ClauseSection, KnowledgeBase, extract_clause_sections
 from app.models import KnowledgeChunk, KnowledgeDocument
 
 CHUNK_SIZE = 1400
@@ -228,6 +229,63 @@ def _vector_search_python(
         for sim, c in scored[:limit]
         if sim > 0
     ]
+
+
+def validate_clause(
+    db: Session,
+    clause_code: str,
+    details: str,
+    standard_code: Optional[str] = None,
+) -> dict:
+    """Keyword-coverage validation against ingested chunks (no PDF needed —
+    works on serverless where the source PDF isn't deployed)."""
+    clause = clause_code.strip().lstrip("§")
+    q = (
+        db.query(KnowledgeChunk)
+        .filter(
+            or_(
+                KnowledgeChunk.clause_code == clause,
+                KnowledgeChunk.clause_code.like(f"{clause}.%"),
+            )
+        )
+        .order_by(KnowledgeChunk.chunk_index)
+        .limit(300)
+    )
+    if standard_code:
+        q = q.filter(KnowledgeChunk.standard_code == standard_code)
+    chunks = q.all()
+    if not chunks:
+        raise ValueError(f"Clause {clause_code} was not found in the ingested standards")
+
+    source = " ".join(c.content for c in chunks)
+    reqs = KnowledgeBase._requirements(source)
+    detail_terms = KnowledgeBase._terms(details)
+    checks = []
+    for requirement in reqs:
+        req_terms = [t for t in KnowledgeBase._terms(requirement) if len(t) > 3]
+        matched = sorted(t for t in req_terms if t in detail_terms)
+        ratio = len(matched) / max(1, len(req_terms))
+        checks.append(
+            {
+                "requirement": requirement,
+                "status": "covered" if ratio >= 0.45 else "missing_or_incomplete",
+                "matched_terms": matched[:8],
+            }
+        )
+    missing = sum(c["status"] != "covered" for c in checks)
+    return {
+        "clause_code": clause_code,
+        "title": chunks[0].clause_title or "",
+        "result": "incomplete" if missing else "no_obvious_gaps",
+        "summary": (
+            f"{missing} of {len(checks)} extracted requirement(s) need more evidence."
+            if checks
+            else "No normative requirement sentence was extracted for this section."
+        ),
+        "requirements": checks,
+        "pages": sorted({c.page for c in chunks if c.page is not None}),
+        "limitation": "This is a text and keyword comparison against the ingested standard excerpts, not a certification or legal conformity assessment.",
+    }
 
 
 def _to_list(embedding) -> list[float]:

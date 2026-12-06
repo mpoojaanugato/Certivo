@@ -1,3 +1,4 @@
+import { FunctionsFetchError, FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
 import { api } from "./api";
 
@@ -54,6 +55,11 @@ async function invokeEdge<T>(
     body: init?.body,
   });
   if (error) {
+    // Function not deployed / unreachable -> caller falls back to FastAPI.
+    const status = (error as { context?: Response }).context?.status;
+    if (error instanceof FunctionsFetchError || (error instanceof FunctionsHttpError && status === 404)) {
+      throw new EdgeUnavailableError(error.message);
+    }
     let message = error.message;
     try {
       const ctx = (error as { context?: Response }).context;
@@ -69,9 +75,24 @@ async function invokeEdge<T>(
   return data as T;
 }
 
+class EdgeUnavailableError extends Error {}
+
+/** Use the edge function when reachable; fall back to FastAPI when it isn't deployed. */
+async function edgeOrApi<T>(edge: () => Promise<T>, fallback: () => Promise<T>): Promise<T> {
+  if (!supabase) return fallback();
+  try {
+    return await edge();
+  } catch (err) {
+    if (err instanceof EdgeUnavailableError) return fallback();
+    throw err;
+  }
+}
+
 export function listStandards(): Promise<Standard[]> {
-  if (supabase) return invokeEdge<Standard[]>("op=standards");
-  return api<Standard[]>("/knowledge/standards");
+  return edgeOrApi(
+    () => invokeEdge<Standard[]>("op=standards"),
+    () => api<Standard[]>("/knowledge/standards"),
+  );
 }
 
 export function searchKnowledge(
@@ -82,13 +103,14 @@ export function searchKnowledge(
   if (opts.clause) params.set("clause", opts.clause);
   if (opts.standard) params.set("standard", opts.standard);
   if (opts.limit) params.set("limit", String(opts.limit));
-  if (supabase) return invokeEdge<SearchResult[]>(`op=search&${params}`);
-
   const fastapi = new URLSearchParams({ query });
   if (opts.clause) fastapi.set("clause", opts.clause);
   if (opts.standard) fastapi.set("standard", opts.standard);
   if (opts.limit) fastapi.set("limit", String(opts.limit));
-  return api<SearchResult[]>(`/knowledge/search?${fastapi}`);
+  return edgeOrApi(
+    () => invokeEdge<SearchResult[]>(`op=search&${params}`),
+    () => api<SearchResult[]>(`/knowledge/search?${fastapi}`),
+  );
 }
 
 export function askKnowledge(payload: {
@@ -96,8 +118,10 @@ export function askKnowledge(payload: {
   standard?: string;
   clause?: string;
 }): Promise<AskResult> {
-  if (supabase) return invokeEdge<AskResult>("op=ask", { method: "POST", body: payload });
-  return api<AskResult>("/knowledge/ask", { method: "POST", body: JSON.stringify(payload) });
+  return edgeOrApi(
+    () => invokeEdge<AskResult>("op=ask", { method: "POST", body: payload }),
+    () => api<AskResult>("/knowledge/ask", { method: "POST", body: JSON.stringify(payload) }),
+  );
 }
 
 export function validateKnowledge(
@@ -106,14 +130,9 @@ export function validateKnowledge(
   standard?: string,
 ): Promise<Validation> {
   const body = { clause_code: clauseCode, details };
-  if (supabase) {
-    return invokeEdge<Validation>(`op=validate${standard ? `&standard=${encodeURIComponent(standard)}` : ""}`, {
-      method: "POST",
-      body,
-    });
-  }
-  return api<Validation>(`/knowledge/validate${standard ? `?standard=${encodeURIComponent(standard)}` : ""}`, {
-    method: "POST",
-    body: JSON.stringify(body),
-  });
+  const qs = standard ? `?standard=${encodeURIComponent(standard)}` : "";
+  return edgeOrApi(
+    () => invokeEdge<Validation>(`op=validate${qs}`, { method: "POST", body }),
+    () => api<Validation>(`/knowledge/validate${qs}`, { method: "POST", body: JSON.stringify(body) }),
+  );
 }

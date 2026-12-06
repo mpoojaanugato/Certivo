@@ -14,6 +14,20 @@ STOP_WORDS = {
 }
 CLAUSE_HEADING = re.compile(r"^\s*(\d+(?:\.\d+){0,3})\s+(.{3,140})\s*$")
 
+# Running headers/footers and acquisition watermarks repeated on every page —
+# they carry no clause content and pollute chunks when left in.
+BOILERPLATE = re.compile(
+    r"^(?:"
+    r"©\s*ISO.*All rights reserved|"
+    r"To use it on an internal network system.*|"
+    r"This document was acquired by.*|"
+    r"Machine Translated by Google|"
+    r"ISO\s*\d{4,5}:\d{4}\(en\)|"
+    r"^\d{1,3}$"  # bare page numbers
+    r")\s*$",
+    re.IGNORECASE,
+)
+
 
 @dataclass(frozen=True)
 class ClauseSection:
@@ -36,15 +50,45 @@ def extract_clause_sections(pdf_path: str | Path) -> list[ClauseSection]:
     current_lines: list[str] = []
 
     def flush() -> None:
+        nonlocal current_code, current_title, current_page, current_lines
         if current_code and current_lines:
-            sections.append(ClauseSection(current_code, current_title, current_page, " ".join(current_lines)))
+            # Repeated headings (e.g. a clause title reprinted at a page break)
+            # would otherwise produce duplicate sections.
+            if sections and sections[-1].code == current_code:
+                prev = sections[-1]
+                sections[-1] = ClauseSection(
+                    prev.code,
+                    prev.title,
+                    prev.page,
+                    prev.text + " " + " ".join(current_lines),
+                )
+            else:
+                sections.append(ClauseSection(current_code, current_title, current_page, " ".join(current_lines)))
+            current_lines = []
 
+    done = False
     for page_number, page in enumerate(PdfReader(str(path)).pages, start=1):
-        text = page.extract_text() or ""
+        if done:
+            break
+        # Layout mode preserves reading order on complex two-column PDFs;
+        # plain extraction interleaves text blocks and corrupts clause tagging.
+        text = page.extract_text(extraction_mode="layout") or ""
         for raw_line in text.splitlines():
             line = re.sub(r"\s+", " ", raw_line).strip()
+            if not line or BOILERPLATE.match(line):
+                continue
+            # Annexes/bibliography are guidance, not normative clauses — stop
+            # there so their content isn't absorbed into the last clause
+            # section. Only after clause 10 so TOC/front-matter mentions of
+            # "Annex A" don't end parsing prematurely.
+            in_clause_10 = current_code is not None and (current_code == "10" or current_code.startswith("10."))
+            if in_clause_10 and re.match(r"^(Annex\s+[A-Z]\b|Bibliography\b)", line) and len(line) < 100:
+                flush()
+                done = True
+                break
             match = CLAUSE_HEADING.match(line)
-            if match and KnowledgeBase._is_clause(match.group(1)):
+            # TOC entries end in dot leaders ("Title......... 12") — not real headings.
+            if match and KnowledgeBase._is_clause(match.group(1)) and not re.search(r"\.{4,}", match.group(2)):
                 flush()
                 current_code = match.group(1)
                 current_title = match.group(2).strip(" .")
@@ -53,6 +97,12 @@ def extract_clause_sections(pdf_path: str | Path) -> list[ClauseSection]:
             elif current_code and line:
                 current_lines.append(line)
     flush()
+    # Front matter (cover, contents, foreword, intro, terms) can contain
+    # clause-like lines that match the heading regex — drop everything before
+    # the first clause-4 section, where the normative HLS clauses begin.
+    for i, section in enumerate(sections):
+        if section.code == "4" or section.code.startswith("4."):
+            return sections[i:]
     return sections
 
 
@@ -135,7 +185,9 @@ class KnowledgeBase:
         result = []
         for sentence in sentences:
             sentence = sentence.strip(" .;")
-            if 30 <= len(sentence) <= 600 and re.search(r"\b(shall|must|required to)\b", sentence, re.I):
+            # "will" is included because machine-translated editions render
+            # normative "shall" as "will".
+            if 30 <= len(sentence) <= 600 and re.search(r"\b(shall|must|required to|will)\b", sentence, re.I):
                 if sentence not in result:
                     result.append(sentence)
         return result[:20]

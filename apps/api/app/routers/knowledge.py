@@ -13,7 +13,7 @@ from app import embeddings
 from app.config import settings
 from app.database import get_db
 from app.knowledge_base import KnowledgeBase
-from app.knowledge_store import answer_question, ingest_pdf, vector_search
+from app.knowledge_store import answer_question, ingest_pdf, validate_clause, vector_search
 from app.models import KnowledgeDocument
 from app.schemas import (
     KnowledgeAskIn,
@@ -128,6 +128,10 @@ def ask_knowledge(payload: KnowledgeAskIn, db: Session = Depends(get_db)):
 
 @router.post("/validate", response_model=KnowledgeValidationOut)
 def validate_knowledge(payload: KnowledgeValidationIn, standard: Optional[str] = None, db: Session = Depends(get_db)):
+    try:
+        return validate_clause(db, payload.clause_code, payload.details, standard_code=standard)
+    except ValueError:
+        pass  # no ingested chunks for this clause/standard — try the PDF parser
     try:
         kb = _kb_for_standard(db, standard or DEFAULT_STANDARD)
         return kb.validate(payload.clause_code, payload.details)

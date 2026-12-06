@@ -113,7 +113,8 @@ function requirements(text: string): string[] {
   const result: string[] = [];
   for (const raw of sentences) {
     const sentence = raw.trim().replace(/^[.;\s]+|[.;\s]+$/g, "");
-    if (sentence.length >= 30 && sentence.length <= 600 && /\b(shall|must|required to)\b/i.test(sentence)) {
+    // "will" covers machine-translated editions that render "shall" as "will".
+    if (sentence.length >= 30 && sentence.length <= 600 && /\b(shall|must|required to|will)\b/i.test(sentence)) {
       if (!result.includes(sentence)) result.push(sentence);
     }
     if (result.length >= 20) break;
